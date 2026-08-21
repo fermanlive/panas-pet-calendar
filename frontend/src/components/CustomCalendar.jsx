@@ -1,19 +1,19 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
 
 const DAY_NAMES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MONTH_NAMES = [
-  'Enero','Febrero','Marzo','Abril','Mayo','Junio',
-  'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
 ];
 
 /**
- * Custom month-view calendar.
+ * Modern month-view interactive calendar for Panas Pet Calendar.
  * @param {object[]} events - Array of { date: 'YYYY-MM-DD', type: string }
  * @param {function} onDayClick - Called with (date: 'YYYY-MM-DD', events[])
  * @param {string} accent - 'pets' | 'cars'
  */
-export default function CustomCalendar({ events = [], onDayClick, accent = 'pets' }) {
+export default function CustomCalendar({ events = [], onDayClick, _accent = 'pets' }) {
   const today = new Date();
   const [current, setCurrent] = useState({
     year: today.getFullYear(),
@@ -38,6 +38,13 @@ export default function CustomCalendar({ events = [], onDayClick, accent = 'pets
     );
   };
 
+  const goToToday = () => {
+    setCurrent({
+      year: today.getFullYear(),
+      month: today.getMonth(),
+    });
+  };
+
   // Build calendar grid
   const firstDay = new Date(year, month, 1).getDay(); // 0=Sun
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -50,7 +57,6 @@ export default function CustomCalendar({ events = [], onDayClick, accent = 'pets
   });
 
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const todayClass = accent === 'cars' ? 'today-cars' : 'today';
 
   const cells = [];
   // Empty cells before first day
@@ -69,15 +75,20 @@ export default function CustomCalendar({ events = [], onDayClick, accent = 'pets
     cells.push(
       <div
         key={dateStr}
-        className={`calendar-day ${isToday ? todayClass : ''}`}
+        className={`calendar-day ${isToday ? 'today' : ''}`}
         onClick={() => dayEvents.length > 0 && onDayClick?.(dateStr, dayEvents)}
-        title={dayEvents.length > 0 ? `${dayEvents.length} evento(s)` : ''}
+        title={dayEvents.length > 0 ? `${dayEvents.length} evento(s) el ${d}/${month + 1}` : 'Sin eventos'}
+        style={{ cursor: dayEvents.length > 0 ? 'pointer' : 'default' }}
       >
-        <span className="day-num">{d}</span>
+        <span className="day-num" style={{ color: isToday ? 'var(--pets-600)' : 'inherit' }}>{d}</span>
         {dotTypes.length > 0 && (
           <div className="day-dots">
             {dotTypes.map(type => (
-              <div key={type} className={`day-dot dot-${type}`} />
+              <div
+                key={type}
+                className={`day-dot dot-${type}`}
+                title={type}
+              />
             ))}
           </div>
         )}
@@ -88,24 +99,38 @@ export default function CustomCalendar({ events = [], onDayClick, accent = 'pets
   return (
     <div className="calendar-wrapper">
       <div className="calendar-header">
-        <button
-          className="btn-icon"
-          onClick={prevMonth}
-          aria-label="Mes anterior"
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <span className="calendar-title">
-          {MONTH_NAMES[month]} {year}
-        </span>
-        <button
-          className="btn-icon"
-          onClick={nextMonth}
-          aria-label="Mes siguiente"
-        >
-          <ChevronRight size={16} />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <CalendarIcon size={20} style={{ color: 'var(--pets-500)' }} />
+          <span className="calendar-title">
+            {MONTH_NAMES[month]} {year}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={goToToday}
+            style={{ fontSize: '0.75rem', padding: '0.25rem 0.6rem' }}
+          >
+            Hoy
+          </button>
+          <button
+            className="btn-icon"
+            onClick={prevMonth}
+            aria-label="Mes anterior"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            className="btn-icon"
+            onClick={nextMonth}
+            aria-label="Mes siguiente"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
       </div>
+
       <div className="calendar-grid">
         {DAY_NAMES.map(d => (
           <div key={d} className="calendar-day-name">{d}</div>

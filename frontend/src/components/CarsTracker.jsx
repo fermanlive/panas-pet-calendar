@@ -418,7 +418,7 @@ export default function CarsTracker() {
       ) : (
         <div className="cars-grid" style={{ marginBottom: '2rem' }}>
           {cars.map(car => {
-            const { totalKm, kmToOil, oilPct } = computeStats(car);
+            const { _totalKm, kmToOil, oilPct } = computeStats(car);
             const taxLevel  = expiryLevel(car.taxExpiry);
             const soatLevel = expiryLevel(car.soatExpiry);
 

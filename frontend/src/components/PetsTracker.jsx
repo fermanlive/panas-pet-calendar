@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import {
   PlusCircle, Edit2, Trash2,
-  Heart, Pill, Bug,
-  Apple, Thermometer, Syringe, X, PawPrint
+  Pill, Bug,
+  Apple, Thermometer, Syringe,
+  Sparkles, Search, Cake, ShieldCheck
 } from 'lucide-react';
 import Dialog from './Dialog';
 import CustomCalendar from './CustomCalendar';
@@ -15,6 +16,111 @@ const save = (key, val) => localStorage.setItem(key, JSON.stringify(val));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 const today = () => new Date().toISOString().slice(0, 10);
 
+// Default sample data inspired by the user's poodles
+const DEFAULT_PETS = [
+  {
+    id: 'pet_paris',
+    name: 'Paris',
+    species: 'dog',
+    breed: 'Caniche / French Poodle',
+    birthdate: '2020-04-10',
+    color: '#f59e0b',
+    photoUrl: '/mascotas-panas.jpg',
+    notes: 'Perrita blanca muy dulce, lleva moñito rosado y adora los paseos matutinos.'
+  },
+  {
+    id: 'pet_perla',
+    name: 'Perla',
+    species: 'dog',
+    breed: 'Caniche / French Poodle Toy',
+    birthdate: '2022-06-15',
+    color: '#ec4899',
+    photoUrl: '/mascotas-panas.jpg',
+    notes: 'Inseparable de Paris, súper consentida, juguetona y con moñito rosa.'
+  }
+];
+
+const DEFAULT_EVENTS = [
+  {
+    id: 'ev_0',
+    petId: 'pet_paris',
+    type: 'vaccine',
+    date: '2025-09-10',
+    vaccineName: 'Séxtuple / Polivalente (DAPP)',
+    vaccineDose: 'Refuerzo Anual',
+    nextVaccineDate: '2026-09-10',
+    vaccineVet: 'Clínica Veterinaria San Francisco',
+    foodBrand: '', foodType: 'Croquetas secas', foodWeight: '', foodPrice: '',
+    product: '', nextDoseDate: '', illnessSubtype: 'Diarrea', illnessNotes: '',
+    treatmentName: '', treatmentStart: '2025-09-10', treatmentEnd: '', treatmentNotes: ''
+  },
+  {
+    id: 'ev_1',
+    petId: 'pet_paris',
+    type: 'tick',
+    date: '2026-08-01',
+    product: 'Bravecto 10-20kg',
+    nextDoseDate: '2026-11-01',
+    vaccineName: '', vaccineDose: '', nextVaccineDate: '', vaccineVet: '',
+    foodBrand: '', foodType: 'Croquetas secas', foodWeight: '', foodPrice: '',
+    illnessSubtype: 'Diarrea', illnessNotes: '',
+    treatmentName: '', treatmentStart: '2026-08-01', treatmentEnd: '', treatmentNotes: ''
+  },
+  {
+    id: 'ev_2',
+    petId: 'pet_paris',
+    type: 'food',
+    date: '2026-08-10',
+    foodBrand: 'Royal Canin Mini Adult',
+    foodType: 'Croquetas secas',
+    foodWeight: '3.5 kg',
+    foodPrice: '68000',
+    vaccineName: '', vaccineDose: '', nextVaccineDate: '', vaccineVet: '',
+    product: '', nextDoseDate: '',
+    illnessSubtype: 'Diarrea', illnessNotes: '',
+    treatmentName: '', treatmentStart: '2026-08-10', treatmentEnd: '', treatmentNotes: ''
+  },
+  {
+    id: 'ev_3',
+    petId: 'pet_perla',
+    type: 'dewormer',
+    date: '2026-07-20',
+    product: 'Drontal Plus',
+    nextDoseDate: '2026-10-20',
+    vaccineName: '', vaccineDose: '', nextVaccineDate: '', vaccineVet: '',
+    foodBrand: '', foodType: 'Croquetas secas', foodWeight: '', foodPrice: '',
+    illnessSubtype: 'Diarrea', illnessNotes: '',
+    treatmentName: '', treatmentStart: '2026-07-20', treatmentEnd: '', treatmentNotes: ''
+  },
+  {
+    id: 'ev_4',
+    petId: 'pet_perla',
+    type: 'vaccine',
+    date: '2026-01-15',
+    vaccineName: 'Antirrábica (Rabia)',
+    vaccineDose: 'Refuerzo Anual',
+    nextVaccineDate: '2027-01-15',
+    vaccineVet: 'Dr. Alejandro Morales',
+    foodBrand: '', foodType: 'Croquetas secas', foodWeight: '', foodPrice: '',
+    product: '', nextDoseDate: '', illnessSubtype: 'Diarrea', illnessNotes: '',
+    treatmentName: '', treatmentStart: '2026-01-15', treatmentEnd: '', treatmentNotes: ''
+  },
+  {
+    id: 'ev_5',
+    petId: 'pet_perla',
+    type: 'treatment',
+    date: '2026-08-05',
+    treatmentName: 'Baño & Corte Poodle con Moñito Rosa',
+    treatmentStart: '2026-08-05',
+    treatmentEnd: '2026-08-05',
+    treatmentNotes: 'Corte higiénico y arreglo de moños. Quedó hermosa.',
+    vaccineName: '', vaccineDose: '', nextVaccineDate: '', vaccineVet: '',
+    foodBrand: '', foodType: 'Croquetas secas', foodWeight: '', foodPrice: '',
+    product: '', nextDoseDate: '',
+    illnessSubtype: 'Diarrea', illnessNotes: ''
+  }
+];
+
 // ── Constants ─────────────────────────────────────────────────
 const SPECIES = [
   { value: 'dog', label: 'Perro', emoji: '🐶' },
@@ -25,33 +131,68 @@ const SPECIES = [
 ];
 
 const PET_COLORS = [
-  '#f59e0b', '#f97316', '#ef4444', '#e11d48', '#0ea5e9',
-  '#22c55e', '#10b981', '#3b82f6', '#64748b', '#78716c',
+  '#f59e0b', '#ec4899', '#f97316', '#ef4444', '#0ea5e9',
+  '#22c55e', '#10b981', '#8b5cf6', '#64748b', '#78716c',
 ];
 
 const EVENT_TYPES = {
-  food: { label: 'Comida', dotClass: 'dot-food', iconClass: 'event-icon-food', icon: <Apple size={14} /> },
-  tick: { label: 'Anti-garrapatas', dotClass: 'dot-tick', iconClass: 'event-icon-tick', icon: <Bug size={14} /> },
-  dewormer: { label: 'Desparasitante', dotClass: 'dot-dewormer', iconClass: 'event-icon-dewormer', icon: <Pill size={14} /> },
-  illness: { label: 'Enfermedad', dotClass: 'dot-illness', iconClass: 'event-icon-illness', icon: <Thermometer size={14} /> },
-  treatment: { label: 'Tratamiento', dotClass: 'dot-treatment', iconClass: 'event-icon-treatment', icon: <Syringe size={14} /> },
+  vaccine:   { label: 'Vacunas', dotClass: 'dot-vaccine', iconClass: 'event-icon-vaccine', icon: <Syringe size={15} />, emoji: '💉', color: '#6366f1' },
+  tick:      { label: 'Antipulgas', dotClass: 'dot-tick', iconClass: 'event-icon-tick', icon: <Bug size={15} />, emoji: '🐛', color: '#f59e0b' },
+  dewormer:  { label: 'Desparasitante', dotClass: 'dot-dewormer', iconClass: 'event-icon-dewormer', icon: <Pill size={15} />, emoji: '💊', color: '#3b82f6' },
+  food:      { label: 'Comida', dotClass: 'dot-food', iconClass: 'event-icon-food', icon: <Apple size={15} />, emoji: '🍗', color: '#10b981' },
+  illness:   { label: 'Enfermedad', dotClass: 'dot-illness', iconClass: 'event-icon-illness', icon: <Thermometer size={15} />, emoji: '🩺', color: '#ef4444' },
+  treatment: { label: 'Tratamiento', dotClass: 'dot-treatment', iconClass: 'event-icon-treatment', icon: <ShieldCheck size={15} />, emoji: '🩹', color: '#ec4899' },
 };
 
-const ILLNESS_SUBTYPES = ['Diarrea', 'Vómito', 'Fiebre', 'Letargo', 'Inapetencia', 'Otro'];
-const FOOD_TYPES = ['Croquetas', 'Comida húmeda', 'BARF/Natural', 'Snacks', 'Otro'];
+const VACCINE_NAMES = [
+  'Séxtuple / Polivalente (DAPP)',
+  'Antirrábica (Rabia)',
+  'Tos de las Perreras (KC / Bordetella)',
+  'Giardia',
+  'Leptospirosis',
+  'Triple Felina (Gatos)',
+  'Leucemia Felina FeLV (Gatos)',
+  'Otra vacuna'
+];
+
+const VACCINE_DOSES = ['Refuerzo Anual', '1ra Dosis (Cachorro/Iniciación)', '2da Dosis', '3ra Dosis', 'Refuerzo Semestral'];
+
+const ILLNESS_SUBTYPES = ['Diarrea', 'Vómito', 'Fiebre', 'Letargo', 'Inapetencia', 'Alergia en piel', 'Otro'];
+const FOOD_TYPES = ['Croquetas secas', 'Comida húmeda', 'BARF / Natural', 'Snacks & Premios', 'Dieta médica', 'Otro'];
 
 // ── Empty factories ───────────────────────────────────────────
 const emptyPet = () => ({
-  id: uid(), name: '', species: 'dog', breed: '',
-  birthdate: '', color: PET_COLORS[0], notes: '',
+  id: uid(),
+  name: '',
+  species: 'dog',
+  breed: '',
+  birthdate: '',
+  color: PET_COLORS[0],
+  photoUrl: '/mascotas-panas.jpg',
+  notes: '',
 });
 
-const emptyEvent = (type = 'food', petId = '') => ({
-  id: uid(), petId, type, date: today(),
-  foodBrand: '', foodType: 'Croquetas', foodWeight: '', foodPrice: '',
-  product: '', nextDoseDate: '',
-  illnessSubtype: 'Diarrea', illnessNotes: '',
-  treatmentName: '', treatmentStart: today(), treatmentEnd: '', treatmentNotes: '',
+const emptyEvent = (type = 'vaccine', petId = '') => ({
+  id: uid(),
+  petId,
+  type,
+  date: today(),
+  vaccineName: 'Séxtuple / Polivalente (DAPP)',
+  vaccineDose: 'Refuerzo Anual',
+  nextVaccineDate: '',
+  vaccineVet: '',
+  foodBrand: '',
+  foodType: 'Croquetas secas',
+  foodWeight: '',
+  foodPrice: '',
+  product: '',
+  nextDoseDate: '',
+  illnessSubtype: 'Diarrea',
+  illnessNotes: '',
+  treatmentName: '',
+  treatmentStart: today(),
+  treatmentEnd: '',
+  treatmentNotes: '',
 });
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -63,7 +204,6 @@ const formatDate = (str) => {
 
 const getSpecies = (s) => SPECIES.find(x => x.value === s) || SPECIES[4];
 
-// Calculate human-readable age from birthdate string 'YYYY-MM-DD'
 const calcAge = (birthdate) => {
   if (!birthdate) return null;
   const birth = new Date(birthdate);
@@ -76,45 +216,66 @@ const calcAge = (birthdate) => {
   return `${years} año${years !== 1 ? 's' : ''}${months > 0 ? ` ${months}m` : ''}`;
 };
 
-// Get the next upcoming dose event (tick or dewormer) for a pet within N days
-const nextDoseForPet = (petId, allEvents, withinDays = 20) => {
-  const today = new Date();
-  return allEvents
-    .filter(e => e.petId === petId && (e.type === 'tick' || e.type === 'dewormer') && e.nextDoseDate)
-    .map(e => ({ ...e, diff: Math.ceil((new Date(e.nextDoseDate) - today) / 86400000) }))
-    .filter(e => e.diff <= withinDays)
-    .sort((a, b) => a.diff - b.diff)[0] || null;
+const getRelativeTimeBadge = (dateStr) => {
+  if (!dateStr) return null;
+  const target = new Date(dateStr);
+  const now = new Date();
+  const diffDays = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+
+  if (diffDays < 0) {
+    const abs = Math.abs(diffDays);
+    if (abs === 1) return 'Ayer';
+    if (abs < 30) return `Hace ${abs} días`;
+    const months = Math.floor(abs / 30);
+    return `Hace ${months} mes${months > 1 ? 'es' : ''}`;
+  } else if (diffDays === 0) {
+    return '¡Hoy!';
+  } else if (diffDays === 1) {
+    return 'Mañana';
+  } else {
+    return `En ${diffDays} días`;
+  }
 };
 
 const eventLabel = (ev) => {
   switch (ev.type) {
-    case 'food': return `${ev.foodBrand || 'Comida'} — ${ev.foodType}${ev.foodWeight ? ` · ${ev.foodWeight}` : ''}${ev.foodPrice ? ` · $${ev.foodPrice}` : ''}`;
-    case 'tick': return `Anti-garrapatas${ev.product ? `: ${ev.product}` : ''}`;
-    case 'dewormer': return `Desparasitante${ev.product ? `: ${ev.product}` : ''}`;
-    case 'illness': return `${ev.illnessSubtype}${ev.illnessNotes ? ` — ${ev.illnessNotes}` : ''}`;
-    case 'treatment': return `${ev.treatmentName || 'Tratamiento'}${ev.treatmentEnd ? ` (hasta ${formatDate(ev.treatmentEnd)})` : ''}`;
-    default: return ev.type;
+    case 'vaccine':
+      return `${ev.vaccineName || 'Vacuna'} · ${ev.vaccineDose || 'Dosis'}${ev.nextVaccineDate ? ` · Próximo refuerzo: ${formatDate(ev.nextVaccineDate)}` : ''}${ev.vaccineVet ? ` · Clínica/Vet: ${ev.vaccineVet}` : ''}`;
+    case 'food':
+      return `${ev.foodBrand || 'Comida'} · ${ev.foodType}${ev.foodWeight ? ` · ${ev.foodWeight}` : ''}${ev.foodPrice ? ` · $${Number(ev.foodPrice).toLocaleString('es-CO')}` : ''}`;
+    case 'tick':
+      return `Antipulgas & Garrapatas${ev.product ? `: ${ev.product}` : ''}${ev.nextDoseDate ? ` (Próxima: ${formatDate(ev.nextDoseDate)})` : ''}`;
+    case 'dewormer':
+      return `Desparasitante${ev.product ? `: ${ev.product}` : ''}${ev.nextDoseDate ? ` (Próxima: ${formatDate(ev.nextDoseDate)})` : ''}`;
+    case 'illness':
+      return `${ev.illnessSubtype}${ev.illnessNotes ? ` — ${ev.illnessNotes}` : ''}`;
+    case 'treatment':
+      return `${ev.treatmentName || 'Tratamiento'}${ev.treatmentEnd ? ` (hasta ${formatDate(ev.treatmentEnd)})` : ''}`;
+    default:
+      return ev.type;
   }
 };
 
 // ================================================================
-// PetForm — top-level component to avoid unmount on parent re-render
+// PetForm Component
 // ================================================================
 function PetForm({ data, onChange }) {
   if (!data) return null;
 
   return (
-    <>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="form-group">
-        <label className="form-label">Nombre *</label>
+        <label className="form-label">Nombre del Pana *</label>
         <input
           className="form-input"
           value={data.name}
           onChange={e => onChange({ ...data, name: e.target.value })}
-          placeholder="ej. Max"
+          placeholder="ej. Paris, Perla, Milo"
           autoFocus
+          required
         />
       </div>
+
       <div className="form-row">
         <div className="form-group">
           <label className="form-label">Especie</label>
@@ -132,93 +293,207 @@ function PetForm({ data, onChange }) {
             className="form-input"
             value={data.breed}
             onChange={e => onChange({ ...data, breed: e.target.value })}
-            placeholder="ej. Labrador"
+            placeholder="ej. Caniche / French Poodle"
           />
         </div>
       </div>
-      <div className="form-group">
-        <label className="form-label">Fecha de nacimiento</label>
-        <input
-          className="form-input"
-          type="date"
-          value={data.birthdate}
-          onChange={e => onChange({ ...data, birthdate: e.target.value })}
-        />
+
+      <div className="form-row">
+        <div className="form-group">
+          <label className="form-label">Fecha de Nacimiento / Adopción</label>
+          <input
+            className="form-input"
+            type="date"
+            value={data.birthdate}
+            onChange={e => onChange({ ...data, birthdate: e.target.value })}
+          />
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">Foto de Perfil</label>
+          <select
+            className="form-select"
+            value={data.photoUrl || '/mascotas-panas.jpg'}
+            onChange={e => onChange({ ...data, photoUrl: e.target.value })}
+          >
+            <option value="/mascotas-panas.jpg">🐩 Foto Panas (Caniches Blancas)</option>
+            <option value="https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=400">🐶 Perro Dorado / Retriever</option>
+            <option value="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=400">🐱 Gato Atigrado</option>
+            <option value="https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=400">🐕 Cachorro Juguetón</option>
+          </select>
+        </div>
       </div>
+
       <div className="form-group">
-        <label className="form-label">Color de acento</label>
-        <div className="color-chips">
+        <label className="form-label">Color Distintivo</label>
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
           {PET_COLORS.map(c => (
             <button
               key={c}
               type="button"
-              className={`color-chip ${data.color === c ? 'selected' : ''}`}
-              style={{ background: c }}
+              style={{
+                width: 32, height: 32, borderRadius: '50%',
+                background: c, border: data.color === c ? '3px solid #1a1a1a' : '2px solid white',
+                boxShadow: data.color === c ? '0 0 0 2px var(--pets-400)' : 'var(--shadow-xs)',
+                cursor: 'pointer', transition: 'transform 0.15s ease'
+              }}
               onClick={() => onChange({ ...data, color: c })}
               aria-label={`Color ${c}`}
             />
           ))}
         </div>
       </div>
+
       <div className="form-group">
-        <label className="form-label">Notas</label>
+        <label className="form-label">Notas Especiales / Cuidados</label>
         <textarea
           className="form-textarea"
+          rows={3}
           value={data.notes}
           onChange={e => onChange({ ...data, notes: e.target.value })}
-          placeholder="Notas adicionales..."
+          placeholder="Personalidad, alergias, moñitos favoritos o recomendaciones..."
         />
       </div>
-    </>
+    </div>
   );
 }
 
 // ================================================================
-// EventForm — top-level component to avoid unmount on parent re-render
+// EventForm Component
 // ================================================================
 function EventForm({ data, onChange }) {
   if (!data) return null;
 
+  const addMonthsToNextDate = (months, field = 'nextDoseDate') => {
+    const d = new Date(data.date || new Date());
+    d.setMonth(d.getMonth() + months);
+    onChange({ ...data, [field]: d.toISOString().slice(0, 10) });
+  };
+
+  const addYearsToNextDate = (years, field = 'nextVaccineDate') => {
+    const d = new Date(data.date || new Date());
+    d.setFullYear(d.getFullYear() + years);
+    onChange({ ...data, [field]: d.toISOString().slice(0, 10) });
+  };
+
   return (
-    <>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="form-row">
         <div className="form-group">
-          <label className="form-label">Tipo de evento</label>
+          <label className="form-label">Tipo de Evento</label>
           <select
             className="form-select"
             value={data.type}
             onChange={e => onChange({ ...data, type: e.target.value })}
           >
             {Object.entries(EVENT_TYPES).map(([k, v]) => (
-              <option key={k} value={k}>{v.label}</option>
+              <option key={k} value={k}>{v.emoji} {v.label}</option>
             ))}
           </select>
         </div>
         <div className="form-group">
-          <label className="form-label">Fecha *</label>
+          <label className="form-label">Fecha de Aplicación / Evento *</label>
           <input
             className="form-input"
             type="date"
             value={data.date}
             onChange={e => onChange({ ...data, date: e.target.value })}
+            required
           />
         </div>
       </div>
 
+      {/* Vaccine fields */}
+      {data.type === 'vaccine' && (
+        <>
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Nombre de la Vacuna</label>
+              <select
+                className="form-select"
+                value={data.vaccineName}
+                onChange={e => onChange({ ...data, vaccineName: e.target.value })}
+              >
+                {VACCINE_NAMES.map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Tipo de Dosis</label>
+              <select
+                className="form-select"
+                value={data.vaccineDose}
+                onChange={e => onChange({ ...data, vaccineDose: e.target.value })}
+              >
+                {VACCINE_DOSES.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label className="form-label">Próximo Refuerzo / Revacunación</label>
+              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem', color: 'var(--pets-500)', fontWeight: 700 }}
+                  onClick={() => addYearsToNextDate(1, 'nextVaccineDate')}
+                >
+                  +1 Año (Anual)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem' }}
+                  onClick={() => addMonthsToNextDate(6, 'nextVaccineDate')}
+                >
+                  +6 Meses
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem' }}
+                  onClick={() => addMonthsToNextDate(1, 'nextVaccineDate')}
+                >
+                  +1 Mes
+                </button>
+              </div>
+            </div>
+            <input
+              className="form-input"
+              type="date"
+              value={data.nextVaccineDate}
+              onChange={e => onChange({ ...data, nextVaccineDate: e.target.value })}
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Clínica Veterinaria o Profesional (opcional)</label>
+            <input
+              className="form-input"
+              value={data.vaccineVet}
+              onChange={e => onChange({ ...data, vaccineVet: e.target.value })}
+              placeholder="ej. Dr. Morales · Clínica San Francisco"
+            />
+          </div>
+        </>
+      )}
+
+      {/* Food fields */}
       {data.type === 'food' && (
         <>
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label">Marca</label>
+              <label className="form-label">Marca del Alimento</label>
               <input
                 className="form-input"
                 value={data.foodBrand}
                 onChange={e => onChange({ ...data, foodBrand: e.target.value })}
-                placeholder="ej. Royal Canin"
+                placeholder="ej. Royal Canin, Hill's, Taste of the Wild"
               />
             </div>
             <div className="form-group">
-              <label className="form-label">Tipo</label>
+              <label className="form-label">Tipo de Comida</label>
               <select
                 className="form-select"
                 value={data.foodType}
@@ -230,43 +505,71 @@ function EventForm({ data, onChange }) {
           </div>
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label">Peso comprado</label>
+              <label className="form-label">Peso Comprado</label>
               <input
                 className="form-input"
                 value={data.foodWeight}
                 onChange={e => onChange({ ...data, foodWeight: e.target.value })}
-                placeholder="ej. 3kg, 15lb"
+                placeholder="ej. 3.5 kg, 15 lb"
               />
             </div>
             <div className="form-group">
-              <label className="form-label">Costo (opcional)</label>
+              <label className="form-label">Costo en COP (opcional)</label>
               <input
                 className="form-input"
                 type="number"
                 value={data.foodPrice}
                 onChange={e => onChange({ ...data, foodPrice: e.target.value })}
-                placeholder="ej. 45000"
+                placeholder="ej. 68000"
                 min="0"
-                step="0.01"
               />
             </div>
           </div>
         </>
       )}
 
+      {/* Tick & Dewormer */}
       {(data.type === 'tick' || data.type === 'dewormer') && (
-        <div className="form-row">
+        <>
           <div className="form-group">
-            <label className="form-label">Producto</label>
+            <label className="form-label">Nombre del Producto</label>
             <input
               className="form-input"
               value={data.product}
               onChange={e => onChange({ ...data, product: e.target.value })}
-              placeholder="ej. Frontline, Bravecto"
+              placeholder={data.type === 'tick' ? 'ej. Bravecto, NexGard, Simparica' : 'ej. Drontal Plus, Total F'}
             />
           </div>
           <div className="form-group">
-            <label className="form-label">Próxima dosis</label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label className="form-label">Próxima Dosis</label>
+              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem' }}
+                  onClick={() => addMonthsToNextDate(1, 'nextDoseDate')}
+                >
+                  +1 Mes
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem', color: 'var(--pets-500)', fontWeight: 700 }}
+                  onClick={() => addMonthsToNextDate(3, 'nextDoseDate')}
+                >
+                  +3 Meses (Bravecto)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem' }}
+                  onClick={() => addMonthsToNextDate(6, 'nextDoseDate')}
+                >
+                  +6 Meses
+                </button>
+              </div>
+            </div>
             <input
               className="form-input"
               type="date"
@@ -274,13 +577,14 @@ function EventForm({ data, onChange }) {
               onChange={e => onChange({ ...data, nextDoseDate: e.target.value })}
             />
           </div>
-        </div>
+        </>
       )}
 
+      {/* Illness */}
       {data.type === 'illness' && (
         <>
           <div className="form-group">
-            <label className="form-label">Síntoma principal</label>
+            <label className="form-label">Síntoma o Motivo de Consulta</label>
             <select
               className="form-select"
               value={data.illnessSubtype}
@@ -290,31 +594,33 @@ function EventForm({ data, onChange }) {
             </select>
           </div>
           <div className="form-group">
-            <label className="form-label">Descripción / Notas</label>
+            <label className="form-label">Observaciones y Diagnóstico</label>
             <textarea
               className="form-textarea"
+              rows={3}
               value={data.illnessNotes}
               onChange={e => onChange({ ...data, illnessNotes: e.target.value })}
-              placeholder="Detalles del episodio..."
+              placeholder="Detalles sobre apetito, energía, recomendaciones del vet..."
             />
           </div>
         </>
       )}
 
+      {/* Treatment */}
       {data.type === 'treatment' && (
         <>
           <div className="form-group">
-            <label className="form-label">Nombre del tratamiento</label>
+            <label className="form-label">Nombre del Procedimiento / Tratamiento</label>
             <input
               className="form-input"
               value={data.treatmentName}
               onChange={e => onChange({ ...data, treatmentName: e.target.value })}
-              placeholder="ej. Antibiótico, Fisioterapia"
+              placeholder="ej. Limpieza dental, Baño & Moños Rosas, Antibiótico"
             />
           </div>
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label">Inicio</label>
+              <label className="form-label">Fecha de Inicio</label>
               <input
                 className="form-input"
                 type="date"
@@ -323,7 +629,7 @@ function EventForm({ data, onChange }) {
               />
             </div>
             <div className="form-group">
-              <label className="form-label">Fin estimado</label>
+              <label className="form-label">Fecha de Finalización</label>
               <input
                 className="form-input"
                 type="date"
@@ -333,46 +639,97 @@ function EventForm({ data, onChange }) {
             </div>
           </div>
           <div className="form-group">
-            <label className="form-label">Notas del tratamiento</label>
+            <label className="form-label">Instrucciones & Medicamentos</label>
             <textarea
               className="form-textarea"
+              rows={3}
               value={data.treatmentNotes}
               onChange={e => onChange({ ...data, treatmentNotes: e.target.value })}
-              placeholder="Medicamentos, dosis, indicaciones..."
+              placeholder="Dosis, horarios, cuidados pos-tratamiento..."
             />
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }
 
 // ================================================================
-// Main PetsTracker component
+// Main PetsTracker Modern Component
 // ================================================================
 export default function PetsTracker() {
-  const [pets, setPets] = useState(() => load(LS_PETS, []));
-  const [events, setEvents] = useState(() => load(LS_EVENTS, []));
+  // Load pets or seed with Paris & Perla
+  const [pets, setPets] = useState(() => {
+    const saved = load(LS_PETS, null);
+    if (!saved || saved.length === 0) {
+      save(LS_PETS, DEFAULT_PETS);
+      return DEFAULT_PETS;
+    }
+    // Auto-migrate Luna to Perla if present in storage
+    const updated = saved.map(p => {
+      if (p.name === 'Luna' || p.id === 'pet_luna') {
+        return { ...p, id: 'pet_perla', name: 'Perla' };
+      }
+      return p;
+    });
+    return updated;
+  });
 
-  const [activePetId, setActivePetId] = useState(null);
-  const [activeTab, setActiveTab] = useState('overview');
+  // Load events or seed with default sample events
+  const [events, setEvents] = useState(() => {
+    const saved = load(LS_EVENTS, null);
+    if (!saved || saved.length === 0) {
+      save(LS_EVENTS, DEFAULT_EVENTS);
+      return DEFAULT_EVENTS;
+    }
+    // Auto-migrate events associated with Luna to Perla
+    const updated = saved.map(e => {
+      if (e.petId === 'pet_luna') {
+        return { ...e, petId: 'pet_perla' };
+      }
+      return e;
+    });
+    return updated;
+  });
 
+  const [activePetId, setActivePetId] = useState(() => pets[0]?.id || null);
+  const [activeTab, setActiveTab] = useState('timeline'); // 'timeline' | 'calendar'
+  const [filterType, setFilterType] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Dialog states
   const [petDialogOpen, setPetDialogOpen] = useState(false);
   const [petDialogData, setPetDialogData] = useState(null);
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
   const [eventDialogData, setEventDialogData] = useState(null);
   const [dayDialog, setDayDialog] = useState({ open: false, date: '', events: [] });
   const [deleteConfirm, setDeleteConfirm] = useState({ open: false, petId: null });
-  const [histFilter, setHistFilter] = useState({ month: '', type: 'all' });
 
   useEffect(() => save(LS_PETS, pets), [pets]);
   useEffect(() => save(LS_EVENTS, events), [events]);
 
-  const activePet = pets.find(p => p.id === activePetId);
-  const petEvents = events.filter(e => e.petId === activePetId);
+  const activePet = pets.find(p => p.id === activePetId) || pets[0];
+  const petEvents = events.filter(e => e.petId === activePet?.id);
   const calEvents = petEvents.map(e => ({ date: e.date, type: e.type }));
 
-  // ── Pet CRUD ─────────────────────────────────────────────────
+  // Upcoming doses and vaccine reminders
+  const alerts = [];
+  const todayDate = new Date();
+  pets.forEach(pet => {
+    events
+      .filter(e => e.petId === pet.id)
+      .forEach(ev => {
+        const targetDate = ev.type === 'vaccine' ? ev.nextVaccineDate : (ev.type === 'tick' || ev.type === 'dewormer') ? ev.nextDoseDate : null;
+        if (!targetDate) return;
+        const diff = Math.ceil((new Date(targetDate) - todayDate) / 86400000);
+        const maxAlertDays = ev.type === 'vaccine' ? 45 : 20; // 45 days early warning for annual vaccines
+        if (diff <= maxAlertDays) {
+          alerts.push({ pet, ev, diff, targetDate });
+        }
+      });
+  });
+
+  // Pet CRUD
   const openNewPet = () => { setPetDialogData(emptyPet()); setPetDialogOpen(true); };
   const openEditPet = (pet) => { setPetDialogData({ ...pet }); setPetDialogOpen(true); };
   const closePetDialog = () => { setPetDialogOpen(false); setPetDialogData(null); };
@@ -392,13 +749,16 @@ export default function PetsTracker() {
   const deletePet = (id) => {
     setPets(prev => prev.filter(p => p.id !== id));
     setEvents(prev => prev.filter(e => e.petId !== id));
-    if (activePetId === id) setActivePetId(null);
+    if (activePetId === id) {
+      const remaining = pets.filter(p => p.id !== id);
+      setActivePetId(remaining[0]?.id || null);
+    }
     setDeleteConfirm({ open: false, petId: null });
   };
 
-  // ── Event CRUD ───────────────────────────────────────────────
-  const openNewEvent = (type = 'food') => {
-    setEventDialogData(emptyEvent(type, activePetId));
+  // Event CRUD
+  const openNewEvent = (type = 'vaccine') => {
+    setEventDialogData(emptyEvent(type, activePet?.id));
     setEventDialogOpen(true);
   };
   const closeEventDialog = () => { setEventDialogOpen(false); setEventDialogData(null); };
@@ -416,438 +776,487 @@ export default function PetsTracker() {
 
   const deleteEvent = (id) => setEvents(prev => prev.filter(e => e.id !== id));
 
-  // ── History ───────────────────────────────────────────────────
-  const historyEvents = events.filter(e => {
-    if (histFilter.type !== 'all' && e.type !== histFilter.type) return false;
-    if (histFilter.month && !e.date.startsWith(histFilter.month)) return false;
-    return pets.some(p => p.id === e.petId);
+  // Filtered Events
+  const filteredEvents = petEvents.filter(ev => {
+    if (filterType !== 'all' && ev.type !== filterType) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchLabel = eventLabel(ev).toLowerCase();
+      const matchNotes = (ev.illnessNotes || ev.treatmentNotes || '').toLowerCase();
+      if (!matchLabel.includes(q) && !matchNotes.includes(q)) return false;
+    }
+    return true;
   }).sort((a, b) => b.date.localeCompare(a.date));
 
-  // ── Upcoming dose alerts ──────────────────────────────────────
-  const alerts = [];
-  const todayDate = new Date();
-  pets.forEach(pet => {
-    events
-      .filter(e => e.petId === pet.id && (e.type === 'tick' || e.type === 'dewormer') && e.nextDoseDate)
-      .forEach(ev => {
-        const diff = Math.ceil((new Date(ev.nextDoseDate) - todayDate) / 86400000);
-        if (diff <= 14) alerts.push({ pet, ev, diff });
-      });
-  });
-
-  // ── Render ────────────────────────────────────────────────────
   return (
     <div>
-      {/* Dose alerts */}
-      {alerts.map(({ pet, ev, diff }) => (
-        <div
-          key={ev.id}
-          className={`alert-banner ${diff <= 0 ? 'alert-banner-danger' : diff <= 7 ? 'alert-banner-warning' : 'alert-banner-info'}`}
-        >
-          <Bug size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-          <div>
-            <strong>{pet.name}</strong> — Próxima dosis de{' '}
-            <strong>{EVENT_TYPES[ev.type].label}</strong>
-            {ev.product && ` (${ev.product})`}:{' '}
-            {diff <= 0 ? '¡VENCIDA!' : diff === 0 ? '¡HOY!' : `en ${diff} día${diff !== 1 ? 's' : ''}`}
-            {' '}({formatDate(ev.nextDoseDate)})
+      {/* ── Dose & Vaccine Alerts Banner ── */}
+      {alerts.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1.5rem' }}>
+          {alerts.map(({ pet, ev, diff, targetDate }) => (
+            <div
+              key={ev.id}
+              style={{
+                background: diff <= 0 ? 'var(--danger-bg)' : diff <= 7 ? 'var(--warning-bg)' : 'var(--info-bg)',
+                border: `1px solid ${diff <= 0 ? 'var(--danger-border)' : diff <= 7 ? 'var(--warning-border)' : 'var(--info-border)'}`,
+                borderRadius: 'var(--radius-lg)',
+                padding: '0.85rem 1.25rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '1rem',
+                boxShadow: 'var(--shadow-xs)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                <span style={{ fontSize: '1.4rem' }}>{ev.type === 'vaccine' ? '💉' : ev.type === 'tick' ? '🐛' : '💊'}</span>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: '0.92rem' }}>
+                    {pet.name} — {ev.type === 'vaccine' ? `Refuerzo de Vacuna (${ev.vaccineName || 'Anual'})` : `Próxima dosis de ${EVENT_TYPES[ev.type].label}`}
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    {ev.product ? `${ev.product} · ` : ''}Fecha límite programada: {formatDate(targetDate)}
+                  </div>
+                </div>
+              </div>
+              <span className={`badge ${diff <= 0 ? 'badge-danger' : diff <= 7 ? 'badge-warning' : 'badge-info'}`}>
+                {diff <= 0 ? '¡Vencida!' : diff === 0 ? '¡Hoy!' : `En ${diff} días`}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ── Dashboard Hero & Quick Stats ── */}
+      <div className="dashboard-hero">
+        <div className="dashboard-greeting">
+          <div className="hero-badge" style={{ marginBottom: '0.4rem', fontSize: '0.75rem', padding: '0.25rem 0.75rem' }}>
+            <Sparkles size={12} /> Dashboard de Cuidados
+          </div>
+          <h1>¡Hola! Cuidando con amor a tus panas 🐾</h1>
+          <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+            Gestiona la salud, vacunas, nutrición y calendario de tus mascotas en un solo lugar.
+          </p>
+        </div>
+
+        <div className="dashboard-stats">
+          <div className="stat-chip">
+            <div className="stat-chip-icon" style={{ background: 'var(--pets-glow)', color: 'var(--pets-600)' }}>
+              🐶
+            </div>
+            <div>
+              <div className="stat-chip-val">{pets.length}</div>
+              <div className="stat-chip-label">Panas</div>
+            </div>
+          </div>
+
+          <div className="stat-chip">
+            <div className="stat-chip-icon" style={{ background: 'var(--info-bg)', color: 'var(--info)' }}>
+              📅
+            </div>
+            <div>
+              <div className="stat-chip-val">{events.length}</div>
+              <div className="stat-chip-label">Eventos</div>
+            </div>
+          </div>
+
+          <div className="stat-chip">
+            <div className="stat-chip-icon" style={{ background: 'var(--success-bg)', color: 'var(--success)' }}>
+              💚
+            </div>
+            <div>
+              <div className="stat-chip-val" style={{ color: 'var(--success)' }}>Al día</div>
+              <div className="stat-chip-label">Vacunas & Salud</div>
+            </div>
           </div>
         </div>
-      ))}
+      </div>
 
-      {/* Section header */}
-      <div className="section-header">
-        <div>
-          <h1 className="section-title" style={{ color: 'var(--pets-500)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <PawPrint size={26} style={{ color: 'var(--pets-500)' }} /> Panas
-          </h1>
-          <p className="section-subtitle">Seguimiento de salud, alimentación y cuidado de tu mascota</p>
-        </div>
-        <button className="btn btn-primary-pets" onClick={openNewPet} id="btn-add-pet">
-          <PlusCircle size={16} /> Nueva Mascota
+      {/* ── Pet Switcher Carousel ── */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+        <h2 style={{ fontSize: '1.15rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span>Tus Mascotas</span>
+          <span className="badge badge-amber" style={{ fontSize: '0.75rem' }}>{pets.length}</span>
+        </h2>
+        <button className="btn btn-primary-pets btn-sm" onClick={openNewPet} id="btn-add-pet">
+          <PlusCircle size={15} /> Añadir Pana
         </button>
       </div>
 
-      {/* Pet cards */}
-      {pets.length > 0 && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          marginBottom: '0.875rem',
-        }}>
-          <span style={{
-            fontSize: '0.72rem',
-            fontWeight: 800,
-            textTransform: 'uppercase',
-            letterSpacing: '0.1em',
-            color: 'var(--text-muted)',
-          }}>Mis Panas</span>
-          <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
-          <span style={{
-            fontSize: '0.72rem',
-            color: 'var(--text-muted)',
-          }}>{pets.length} mascota{pets.length !== 1 ? 's' : ''}</span>
-        </div>
-      )}
-      {pets.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-icon">🐾</div>
-          <p className="empty-state-text">Aún no tienes mascotas registradas.</p>
-          <button className="btn btn-primary-pets" onClick={openNewPet}>
-            <PlusCircle size={16} /> Agregar primera mascota
-          </button>
-        </div>
-      ) : (
-        <div className="pets-grid" style={{ marginBottom: '2rem' }}>
-          {pets.map(pet => {
-            const sp = getSpecies(pet.species);
-            const evCount = events.filter(e => e.petId === pet.id).length;
-            return (
-              <div
-                key={pet.id}
-                className={`pet-card ${activePetId === pet.id ? 'active' : ''}`}
-                onClick={() => setActivePetId(activePetId === pet.id ? null : pet.id)}
-                id={`pet-card-${pet.id}`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div
-                    className="pet-avatar"
-                    style={{ background: `${pet.color}20`, border: `2px solid ${pet.color}` }}
-                  >
-                    {sp.emoji}
-                  </div>
-                  <div className="flex gap-2" onClick={e => e.stopPropagation()}>
-                    <button className="btn-icon" onClick={() => openEditPet(pet)} aria-label="Editar">
-                      <Edit2 size={13} />
-                    </button>
-                    <button
-                      className="btn-icon"
-                      style={{ color: 'var(--danger)' }}
-                      onClick={() => setDeleteConfirm({ open: true, petId: pet.id })}
-                      aria-label="Eliminar"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-                <div className="pet-name">{pet.name}</div>
-                <div className="pet-meta">{sp.label}{pet.breed && ` · ${pet.breed}`}</div>
-                {pet.birthdate && (
-                  <div className="pet-meta">
-                    {formatDate(pet.birthdate)}
-                    {calcAge(pet.birthdate) && (
-                      <span style={{
-                        marginLeft: '0.4rem',
-                        background: 'hsla(38,95%,50%,0.12)',
-                        color: 'var(--pets-500)',
-                        padding: '0.1rem 0.45rem',
-                        borderRadius: '999px',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                      }}>
-                        {calcAge(pet.birthdate)}
-                      </span>
-                    )}
-                  </div>
+      <div className="pets-carousel">
+        {pets.map(pet => {
+          const sp = getSpecies(pet.species);
+          const evCount = events.filter(e => e.petId === pet.id).length;
+          const isSelected = activePet?.id === pet.id;
+
+          return (
+            <div
+              key={pet.id}
+              className={`pet-pill-card ${isSelected ? 'active' : ''}`}
+              onClick={() => setActivePetId(pet.id)}
+            >
+              <div className="pet-avatar-wrapper">
+                {pet.photoUrl ? (
+                  <img
+                    src={pet.photoUrl}
+                    alt={pet.name}
+                    className="pet-avatar-img"
+                    onError={(e) => { e.target.style.display = 'none'; }}
+                  />
+                ) : (
+                  <span style={{ fontSize: '1.4rem' }}>{sp.emoji}</span>
                 )}
-                {(() => {
-                  const dose = nextDoseForPet(pet.id, events);
-                  if (!dose) return null;
-                  const label = dose.type === 'tick' ? '🐛 Anti-garrapatas' : '💊 Desparasitante';
-                  const isOverdue = dose.diff <= 0;
-                  const isSoon = dose.diff <= 7;
-                  return (
-                    <div style={{
-                      marginTop: '0.5rem',
-                      padding: '0.35rem 0.6rem',
-                      borderRadius: 'var(--radius-sm)',
-                      background: isOverdue ? 'hsla(4,75%,52%,0.10)' : isSoon ? 'hsla(38,92%,48%,0.12)' : 'hsla(208,80%,50%,0.08)',
-                      border: `1px solid ${isOverdue ? 'hsla(4,75%,52%,0.25)' : isSoon ? 'hsla(38,92%,48%,0.25)' : 'hsla(208,80%,50%,0.18)'}`,
-                      fontSize: '0.75rem',
-                      color: isOverdue ? 'var(--danger)' : isSoon ? 'var(--warning)' : 'var(--info)',
-                      fontWeight: 600,
-                    }}>
-                      {label}{dose.product ? ` (${dose.product})` : ''}:{' '}
-                      {isOverdue
-                        ? `¡Vencida! (${formatDate(dose.nextDoseDate)})`
-                        : dose.diff === 0
-                          ? `¡Hoy! (${formatDate(dose.nextDoseDate)})`
-                          : `en ${dose.diff} días — ${formatDate(dose.nextDoseDate)}`}
-                    </div>
-                  );
-                })()}
-                <div className="mt-2">
-                  <span className="badge badge-pets">{evCount} evento{evCount !== 1 ? 's' : ''}</span>
+              </div>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '1rem', color: isSelected ? 'var(--pets-600)' : 'var(--text-primary)' }}>
+                  {pet.name}
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  {sp.label} {pet.breed ? `· ${pet.breed.split('/')[0].trim()}` : ''}
+                </div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--pets-500)', fontWeight: 700 }}>
+                  {evCount} evento{evCount !== 1 ? 's' : ''}
                 </div>
               </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ── Active Pet Detailed Card ── */}
+      {activePet && (
+        <div className="pet-detail-card">
+          <div style={{ position: 'relative' }}>
+            <img
+              src={activePet.photoUrl || '/mascotas-panas.jpg'}
+              alt={activePet.name}
+              className="pet-detail-photo"
+              onError={(e) => {
+                e.target.src = 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=400';
+              }}
+            />
+            <div style={{
+              position: 'absolute', bottom: -6, right: -6,
+              background: 'white', borderRadius: '50%', padding: '0.2rem',
+              boxShadow: 'var(--shadow-sm)', fontSize: '1.1rem'
+            }}>
+              {getSpecies(activePet.species).emoji}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
+              <h2 style={{ fontSize: '1.65rem', fontWeight: 900 }}>{activePet.name}</h2>
+              <span className="badge badge-pink" style={{ fontSize: '0.78rem' }}>
+                🎀 {getSpecies(activePet.species).label}
+              </span>
+              {activePet.birthdate && (
+                <span className="badge badge-amber" style={{ fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <Cake size={12} /> {calcAge(activePet.birthdate)}
+                </span>
+              )}
+            </div>
+
+            <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '0.6rem' }}>
+              <strong>Raza:</strong> {activePet.breed || 'Mestizo / Sin especificar'}
+              {activePet.birthdate && ` · Cumpleaños: ${formatDate(activePet.birthdate)}`}
+            </div>
+
+            {activePet.notes && (
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                “{activePet.notes}”
+              </p>
+            )}
+          </div>
+
+          <div className="pet-detail-actions" style={{ display: 'flex', gap: '0.5rem', alignSelf: 'flex-start' }}>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => openEditPet(activePet)}
+              title="Editar ficha"
+            >
+              <Edit2 size={14} /> Editar
+            </button>
+            <button
+              className="btn btn-danger btn-sm"
+              onClick={() => setDeleteConfirm({ open: true, petId: activePet.id })}
+              title="Eliminar"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Quick Add Event Triggers ── */}
+      <div style={{ marginBottom: '2rem' }}>
+        <div style={{ fontSize: '0.82rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
+          Registrar Rápido para {activePet?.name || 'tu Mascota'}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem' }}>
+          {Object.entries(EVENT_TYPES).map(([type, cfg]) => (
+            <button
+              key={type}
+              className="card"
+              style={{
+                display: 'flex', alignItems: 'center', gap: '0.85rem',
+                padding: '0.85rem 1rem', cursor: 'pointer', textAlign: 'left',
+                border: '1px solid var(--border)'
+              }}
+              onClick={() => openNewEvent(type)}
+            >
+              <div style={{
+                width: 36, height: 36, borderRadius: 'var(--radius-sm)',
+                background: `${cfg.color}18`, color: cfg.color,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.2rem', flexShrink: 0
+              }}>
+                {cfg.emoji}
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>+ {cfg.label}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Registrar evento</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ── View Switcher & Filters ── */}
+      <div className="card" style={{ marginBottom: '2.5rem' }}>
+        {/* Navigation tabs inside the card */}
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          borderBottom: '1px solid var(--border)', paddingBottom: '1rem',
+          marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem'
+        }}>
+          {/* Tab buttons */}
+          <div style={{ display: 'inline-flex', background: 'var(--bg-surface-soft)', padding: '0.3rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--border)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('timeline')}
+              style={{
+                padding: '0.4rem 1rem', borderRadius: 'var(--radius-full)', border: 'none',
+                background: activeTab === 'timeline' ? 'var(--bg-card)' : 'transparent',
+                fontWeight: activeTab === 'timeline' ? 700 : 500,
+                boxShadow: activeTab === 'timeline' ? 'var(--shadow-xs)' : 'none',
+                cursor: 'pointer', fontSize: '0.85rem',
+                color: activeTab === 'timeline' ? 'var(--text-primary)' : 'var(--text-muted)'
+              }}
+            >
+              📋 Cronograma ({filteredEvents.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('calendar')}
+              style={{
+                padding: '0.4rem 1rem', borderRadius: 'var(--radius-full)', border: 'none',
+                background: activeTab === 'calendar' ? 'var(--bg-card)' : 'transparent',
+                fontWeight: activeTab === 'calendar' ? 700 : 500,
+                boxShadow: activeTab === 'calendar' ? 'var(--shadow-xs)' : 'none',
+                cursor: 'pointer', fontSize: '0.85rem',
+                color: activeTab === 'calendar' ? 'var(--text-primary)' : 'var(--text-muted)'
+              }}
+            >
+              📅 Calendario Mensual
+            </button>
+          </div>
+
+          {/* Search bar */}
+          <div className="input-icon-wrap" style={{ width: '100%', maxWidth: 280 }}>
+            <Search size={16} className="input-icon" />
+            <input
+              className="form-input input-with-icon"
+              style={{ padding: '0.45rem 1rem 0.45rem 2.25rem', fontSize: '0.85rem' }}
+              placeholder="Buscar vacuna, producto o síntoma..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {/* Category Pills */}
+        <div className="filter-tabs">
+          <button
+            type="button"
+            className={`filter-tab ${filterType === 'all' ? 'active' : ''}`}
+            onClick={() => setFilterType('all')}
+          >
+            Todos ({petEvents.length})
+          </button>
+          {Object.entries(EVENT_TYPES).map(([type, cfg]) => {
+            const count = petEvents.filter(e => e.type === type).length;
+            return (
+              <button
+                key={type}
+                type="button"
+                className={`filter-tab ${filterType === type ? 'active' : ''}`}
+                onClick={() => setFilterType(type)}
+              >
+                <span>{cfg.emoji}</span> {cfg.label} ({count})
+              </button>
             );
           })}
         </div>
-      )}
 
-      {/* Active pet detail */}
-      {activePet && (
-        <div className="card card-pets">
-          <div className="flex items-center justify-between" style={{ marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div className="flex items-center gap-2">
-              <div style={{
-                width: 36, height: 36, borderRadius: '50%',
-                background: `${activePet.color}20`, border: `2px solid ${activePet.color}`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem',
-              }}>
-                {getSpecies(activePet.species).emoji}
-              </div>
-              <div>
-                <div className="font-bold">{activePet.name}</div>
-                <div className="text-xs text-muted">
-                  {getSpecies(activePet.species).label}{activePet.breed && ` · ${activePet.breed}`}
+        {/* Tab 1: Timeline / List view */}
+        {activeTab === 'timeline' && (
+          <div>
+            {filteredEvents.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '3.5rem 1.5rem', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🐾</div>
+                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                  No se encontraron eventos
                 </div>
-              </div>
-            </div>
-            <div className="module-tabs">
-              {['overview', 'calendar', 'history'].map(tab => (
-                <button
-                  key={tab}
-                  className={`module-tab ${activeTab === tab ? 'active-pets' : ''}`}
-                  onClick={() => setActiveTab(tab)}
-                >
-                  {{ overview: 'Resumen', calendar: 'Calendario', history: 'Historial' }[tab]}
+                <p style={{ fontSize: '0.88rem', marginBottom: '1.25rem' }}>
+                  {searchQuery || filterType !== 'all'
+                    ? 'Prueba modificando tus filtros o búsqueda.'
+                    : `Aún no has registrado eventos para ${activePet?.name}. ¡Usa los botones superiores para registrar vacunas, antipulgas o comida!`}
+                </p>
+                <button className="btn btn-primary-pets btn-sm" onClick={() => openNewEvent('vaccine')}>
+                  + Registrar Primer Evento
                 </button>
+              </div>
+            ) : (
+              <div className="events-grid">
+                {filteredEvents.map(ev => {
+                  const cfg = EVENT_TYPES[ev.type] || EVENT_TYPES.vaccine;
+                  const relBadge = getRelativeTimeBadge(ev.date);
+
+                  return (
+                    <div key={ev.id} className="event-card">
+                      <div
+                        className="event-icon-badge"
+                        style={{ background: `${cfg.color}16`, color: cfg.color }}
+                      >
+                        {cfg.emoji}
+                      </div>
+
+                      <div className="event-info">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
+                          <span className="event-title">{cfg.label}</span>
+                          <span className="badge" style={{ background: `${cfg.color}15`, color: cfg.color, fontSize: '0.72rem' }}>
+                            {formatDate(ev.date)}
+                          </span>
+                          {relBadge && (
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              ({relBadge})
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="event-subtitle">
+                          {eventLabel(ev)}
+                        </div>
+                      </div>
+
+                      <button
+                        className="btn-icon"
+                        style={{ color: 'var(--danger)', opacity: 0.7 }}
+                        onClick={() => deleteEvent(ev.id)}
+                        aria-label="Eliminar evento"
+                        title="Eliminar evento"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 2: Custom Calendar View */}
+        {activeTab === 'calendar' && (
+          <div>
+            <CustomCalendar
+              events={calEvents}
+              _accent="pets"
+              onDayClick={(date, evs) => setDayDialog({ open: true, date, events: evs })}
+            />
+
+            <div style={{ marginTop: '1.25rem', display: 'flex', gap: '1.25rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+              {Object.entries(EVENT_TYPES).map(([k, v]) => (
+                <div key={k} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <div className={`day-dot ${v.dotClass}`} style={{ width: 8, height: 8 }} />
+                  <span>{v.label}</span>
+                </div>
               ))}
             </div>
           </div>
-
-          {/* Overview */}
-          {activeTab === 'overview' && (
-            <>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.5rem' }}>
-                {Object.entries(EVENT_TYPES).map(([type, cfg]) => (
-                  <button
-                    key={type}
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => openNewEvent(type)}
-                    id={`btn-add-${type}`}
-                  >
-                    {cfg.icon} {cfg.label}
-                  </button>
-                ))}
-              </div>
-              <div className="font-semibold text-sm" style={{ marginBottom: '0.75rem' }}>Eventos recientes</div>
-              {petEvents.length === 0 ? (
-                <div className="empty-state" style={{ padding: '2rem' }}>
-                  <div className="empty-state-icon">📋</div>
-                  <p className="empty-state-text">Sin eventos. Agrega uno arriba.</p>
-                </div>
-              ) : (
-                <div className="event-list">
-                  {[...petEvents].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map(ev => (
-                    <div key={ev.id} className="event-item">
-                      <div className={`event-icon ${EVENT_TYPES[ev.type]?.iconClass}`}>
-                        {EVENT_TYPES[ev.type]?.icon}
-                      </div>
-                      <div className="event-info">
-                        <div className="event-title">{EVENT_TYPES[ev.type]?.label}</div>
-                        <div className="event-desc">{eventLabel(ev)}</div>
-                        <div className="event-date">{formatDate(ev.date)}</div>
-                      </div>
-                      <button
-                        className="btn-icon"
-                        style={{ color: 'var(--danger)' }}
-                        onClick={() => deleteEvent(ev.id)}
-                        aria-label="Eliminar"
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-
-          {/* Calendar */}
-          {activeTab === 'calendar' && (
-            <>
-              <CustomCalendar
-                events={calEvents}
-                accent="pets"
-                onDayClick={(date, evs) => setDayDialog({ open: true, date, events: evs })}
-              />
-              <div style={{ marginTop: '0.875rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                {Object.entries(EVENT_TYPES).map(([k, v]) => (
-                  <div key={k} className="flex items-center gap-1 text-xs text-muted">
-                    <div className={`day-dot ${v.dotClass}`} style={{ width: 8, height: 8 }} />
-                    {v.label}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          {/* History */}
-          {activeTab === 'history' && (
-            <>
-              <div className="form-row" style={{ marginBottom: '1rem' }}>
-                <div className="form-group">
-                  <label className="form-label">Filtrar por mes</label>
-                  <input
-                    className="form-input"
-                    type="month"
-                    value={histFilter.month}
-                    onChange={e => setHistFilter(f => ({ ...f, month: e.target.value }))}
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Tipo</label>
-                  <select
-                    className="form-select"
-                    value={histFilter.type}
-                    onChange={e => setHistFilter(f => ({ ...f, type: e.target.value }))}
-                  >
-                    <option value="all">Todos</option>
-                    {Object.entries(EVENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-                  </select>
-                </div>
-              </div>
-              {(() => {
-                const filtered = petEvents
-                  .filter(ev => {
-                    if (histFilter.type !== 'all' && ev.type !== histFilter.type) return false;
-                    if (histFilter.month && !ev.date.startsWith(histFilter.month)) return false;
-                    return true;
-                  })
-                  .sort((a, b) => b.date.localeCompare(a.date));
-                return filtered.length === 0 ? (
-                  <div className="empty-state" style={{ padding: '2rem' }}>
-                    <p className="empty-state-text">No hay eventos con ese filtro.</p>
-                  </div>
-                ) : (
-                  <div className="event-list">
-                    {filtered.map(ev => (
-                      <div key={ev.id} className="event-item">
-                        <div className={`event-icon ${EVENT_TYPES[ev.type]?.iconClass}`}>
-                          {EVENT_TYPES[ev.type]?.icon}
-                        </div>
-                        <div className="event-info">
-                          <div className="event-title">{EVENT_TYPES[ev.type]?.label}</div>
-                          <div className="event-desc">{eventLabel(ev)}</div>
-                          <div className="event-date">{formatDate(ev.date)}</div>
-                        </div>
-                        <button
-                          className="btn-icon"
-                          style={{ color: 'var(--danger)' }}
-                          onClick={() => deleteEvent(ev.id)}
-                          aria-label="Eliminar"
-                        >
-                          <X size={13} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Global history (no pet selected) */}
-      {!activePet && pets.length > 0 && (
-        <div className="card" style={{ marginTop: '1.5rem' }}>
-          <div className="section-header" style={{ marginBottom: '1rem' }}>
-            <span className="font-bold">Historial Global</span>
-            <div className="flex gap-2">
-              <input
-                className="form-input"
-                type="month"
-                value={histFilter.month}
-                style={{ width: 'auto' }}
-                onChange={e => setHistFilter(f => ({ ...f, month: e.target.value }))}
-              />
-              <select
-                className="form-select"
-                value={histFilter.type}
-                style={{ width: 'auto' }}
-                onChange={e => setHistFilter(f => ({ ...f, type: e.target.value }))}
-              >
-                <option value="all">Todos los tipos</option>
-                {Object.entries(EVENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="event-list">
-            {historyEvents.slice(0, 30).map(ev => {
-              const pet = pets.find(p => p.id === ev.petId);
-              return (
-                <div key={ev.id} className="event-item">
-                  <div className={`event-icon ${EVENT_TYPES[ev.type]?.iconClass}`}>
-                    {EVENT_TYPES[ev.type]?.icon}
-                  </div>
-                  <div className="event-info">
-                    <div className="event-title">
-                      <span style={{ color: pet?.color || 'var(--pets-500)' }}>{pet?.name}</span>
-                      {' — '}{EVENT_TYPES[ev.type]?.label}
-                    </div>
-                    <div className="event-desc">{eventLabel(ev)}</div>
-                    <div className="event-date">{formatDate(ev.date)}</div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* ── Dialogs ── */}
 
+      {/* Pet Dialog */}
       <Dialog
         open={petDialogOpen}
         onClose={closePetDialog}
-        title={pets.some(p => p.id === petDialogData?.id) ? 'Editar Mascota' : 'Nueva Mascota'}
+        title={pets.some(p => p.id === petDialogData?.id) ? 'Editar Ficha del Pana' : 'Registrar Nuevo Pana 🐾'}
         accent="pets"
         footer={
           <>
             <button className="btn btn-ghost" onClick={closePetDialog}>Cancelar</button>
-            <button className="btn btn-primary-pets" onClick={savePet} id="btn-save-pet">Guardar</button>
+            <button className="btn btn-primary-pets" onClick={savePet} id="btn-save-pet">Guardar Pana</button>
           </>
         }
       >
         <PetForm data={petDialogData} onChange={setPetDialogData} />
       </Dialog>
 
+      {/* Event Dialog */}
       <Dialog
         open={eventDialogOpen}
         onClose={closeEventDialog}
-        title={`Agregar: ${EVENT_TYPES[eventDialogData?.type]?.label || 'Evento'}`}
+        title={`Registrar ${EVENT_TYPES[eventDialogData?.type]?.label || 'Evento'} — ${activePet?.name || 'Pana'}`}
         accent="pets"
         footer={
           <>
             <button className="btn btn-ghost" onClick={closeEventDialog}>Cancelar</button>
-            <button className="btn btn-primary-pets" onClick={saveEvent} id="btn-save-event">Guardar</button>
+            <button className="btn btn-primary-pets" onClick={saveEvent} id="btn-save-event">Guardar Evento</button>
           </>
         }
       >
         <EventForm data={eventDialogData} onChange={setEventDialogData} />
       </Dialog>
 
+      {/* Day Events Dialog */}
       <Dialog
         open={dayDialog.open}
         onClose={() => setDayDialog({ open: false, date: '', events: [] })}
-        title={`Eventos — ${formatDate(dayDialog.date)}`}
+        title={`Eventos del ${formatDate(dayDialog.date)}`}
         accent="pets"
+        footer={
+          <button
+            className="btn btn-primary-pets btn-sm"
+            onClick={() => {
+              const d = dayDialog.date;
+              setDayDialog({ open: false, date: '', events: [] });
+              const newEv = emptyEvent('vaccine', activePet?.id);
+              newEv.date = d;
+              setEventDialogData(newEv);
+              setEventDialogOpen(true);
+            }}
+          >
+            + Añadir evento este día
+          </button>
+        }
       >
-        <div className="event-list">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {dayDialog.events.map((ev, i) => {
-            const fullEv = events.find(e => e.type === ev.type && e.date === dayDialog.date && e.petId === activePetId);
+            const fullEv = events.find(e => e.type === ev.type && e.date === dayDialog.date && e.petId === activePet?.id);
+            const cfg = EVENT_TYPES[ev.type] || EVENT_TYPES.vaccine;
+
             return (
-              <div key={i} className="event-item">
-                <div className={`event-icon ${EVENT_TYPES[ev.type]?.iconClass}`}>
-                  {EVENT_TYPES[ev.type]?.icon}
+              <div key={i} className="event-card" style={{ padding: '0.85rem 1rem' }}>
+                <div className="event-icon-badge" style={{ width: 38, height: 38, background: `${cfg.color}16`, color: cfg.color }}>
+                  {cfg.emoji}
                 </div>
                 <div className="event-info">
-                  <div className="event-title">{EVENT_TYPES[ev.type]?.label}</div>
-                  {fullEv && <div className="event-desc">{eventLabel(fullEv)}</div>}
+                  <div className="event-title">{cfg.label}</div>
+                  {fullEv && <div className="event-subtitle">{eventLabel(fullEv)}</div>}
                 </div>
               </div>
             );
@@ -855,10 +1264,11 @@ export default function PetsTracker() {
         </div>
       </Dialog>
 
+      {/* Delete Confirmation Dialog */}
       <Dialog
         open={deleteConfirm.open}
         onClose={() => setDeleteConfirm({ open: false, petId: null })}
-        title="Eliminar mascota"
+        title="Eliminar Mascota"
         accent="pets"
         footer={
           <>
@@ -875,8 +1285,8 @@ export default function PetsTracker() {
           </>
         }
       >
-        <p className="text-secondary">
-          ¿Eliminar esta mascota y todos sus eventos? Esta acción no se puede deshacer.
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
+          ¿Estás seguro de que deseas eliminar este pana y todo su historial de vacunas, comidas y tratamientos? Esta acción no se puede deshacer.
         </p>
       </Dialog>
     </div>
