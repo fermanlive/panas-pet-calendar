@@ -2,10 +2,7 @@ import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 /**
- * Accessible native <dialog> wrapper.
- * - Uses showModal() for top-layer promotion, focus trapping, and Esc key.
- * - Implements closedby="any" for light-dismiss when supported.
- * - Falls back to manual backdrop-click detection for Safari.
+ * Accessible native <dialog> wrapper with glassmorphism backdrop and clean transitions.
  */
 export default function Dialog({ open, onClose, title, children, footer, accent = 'pets' }) {
   const ref = useRef(null);
@@ -49,10 +46,9 @@ export default function Dialog({ open, onClose, title, children, footer, accent 
     return () => dialog.removeEventListener('click', handleClick);
   }, []);
 
-  const accentColor = accent === 'cars' ? 'var(--cars-500)' : 'var(--pets-500)';
+  const accentColor = accent === 'cars' ? 'var(--info)' : 'var(--pets-500)';
 
   return (
-    // closedby="any" enables declarative light-dismiss in Chrome/Edge/Firefox
     <dialog ref={ref} closedby="any" aria-labelledby="dialog-title-id">
       <div className="dialog-header">
         <h2
@@ -67,7 +63,7 @@ export default function Dialog({ open, onClose, title, children, footer, accent 
           onClick={() => ref.current?.close()}
           aria-label="Cerrar"
         >
-          <X size={16} />
+          <X size={18} />
         </button>
       </div>
       <div className="dialog-body">{children}</div>

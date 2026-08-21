@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 
 const AuthContext = createContext(null);
 
@@ -10,7 +10,7 @@ export function AuthProvider({ children }) {
   });
   const [loading, setLoading] = useState(false);
 
-  const signUp = async ({ name, email, password }) => {
+  const signUp = async ({ name, email, _password }) => {
     setLoading(true);
     await new Promise(r => setTimeout(r, 800)); // simula latencia
     const newUser = {
