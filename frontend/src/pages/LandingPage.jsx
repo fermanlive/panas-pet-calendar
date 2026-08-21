@@ -47,7 +47,7 @@ const FEATURES = [
 const TESTIMONIALS = [
   {
     name: 'Carolina & Mateo',
-    role: 'Tutores de Paris y Luna (Caniches)',
+    role: 'Tutores de Paris y Perla (Caniches)',
     text: '“Teníamos problemas recordando las fechas exactas del Bravecto y el cambio de comida. Con Panas todo está en un solo lugar y la interfaz es hermosa.”',
     rating: 5,
     avatar: '🐩'
@@ -160,18 +160,18 @@ export default function LandingPage() {
             <div className="hero-photo-card">
               <img
                 src="/mascotas-panas.jpg"
-                alt="Panas - Paris y Luna"
+                alt="Panas - Paris y Perla"
                 className="hero-photo-img"
                 onError={(e) => {
                   e.target.src = 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=800&auto=format&fit=crop&q=80';
                 }}
               />
               <div className="hero-floating-badge">
-                <Heart size={14} fill="currentColor" /> Panas VIP · Paris & Luna
+                <Heart size={14} fill="currentColor" /> Panas VIP · Paris & Perla
               </div>
               <div className="hero-photo-overlay">
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>Paris & Luna</div>
+                  <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>Paris & Perla</div>
                   <div style={{ fontSize: '0.8rem', opacity: 0.9 }}>Caniches Toy · 6 & 4 años · Moñitos Rosas 🎀</div>
                 </div>
                 <span className="badge badge-success" style={{ background: 'rgba(16,185,129,0.9)', color: '#fff', border: 'none' }}>
@@ -429,7 +429,7 @@ export default function LandingPage() {
           </div>
 
           <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            © {new Date().getFullYear()} Panas Pet Calendar. Hecho con ❤️ para Paris, Luna y todos los panas.
+            © {new Date().getFullYear()} Panas Pet Calendar. Hecho con ❤️ para Paris, Perla y todos los panas.
           </div>
 
           <div style={{ display: 'flex', gap: '1.5rem' }}>

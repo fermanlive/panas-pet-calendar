@@ -80,7 +80,7 @@ export default function AppShell() {
                       <span style={{ fontSize: '1.2rem' }}>🐛</span>
                       <div>
                         <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>Próxima dosis antipulgas</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Paris & Luna tienen dosis de Bravecto en 12 días</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Paris & Perla tienen dosis de Bravecto en 12 días</div>
                       </div>
                     </div>
                   </div>

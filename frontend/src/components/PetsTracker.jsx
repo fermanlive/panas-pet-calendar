@@ -29,8 +29,8 @@ const DEFAULT_PETS = [
     notes: 'Perrita blanca muy dulce, lleva moñito rosado y adora los paseos matutinos.'
   },
   {
-    id: 'pet_luna',
-    name: 'Luna',
+    id: 'pet_perla',
+    name: 'Perla',
     species: 'dog',
     breed: 'Caniche / French Poodle Toy',
     birthdate: '2022-06-15',
@@ -67,7 +67,7 @@ const DEFAULT_EVENTS = [
   },
   {
     id: 'ev_3',
-    petId: 'pet_luna',
+    petId: 'pet_perla',
     type: 'dewormer',
     date: '2026-07-20',
     product: 'Drontal Plus',
@@ -78,7 +78,7 @@ const DEFAULT_EVENTS = [
   },
   {
     id: 'ev_4',
-    petId: 'pet_luna',
+    petId: 'pet_perla',
     type: 'treatment',
     date: '2026-08-05',
     treatmentName: 'Baño & Corte Poodle con Moñito Rosa',
@@ -220,7 +220,7 @@ function PetForm({ data, onChange }) {
           className="form-input"
           value={data.name}
           onChange={e => onChange({ ...data, name: e.target.value })}
-          placeholder="ej. Paris, Luna, Milo"
+          placeholder="ej. Paris, Perla, Milo"
           autoFocus
           required
         />
@@ -522,14 +522,21 @@ function EventForm({ data, onChange }) {
 // Main PetsTracker Modern Component
 // ================================================================
 export default function PetsTracker() {
-  // Load pets or seed with Paris & Luna
+  // Load pets or seed with Paris & Perla
   const [pets, setPets] = useState(() => {
     const saved = load(LS_PETS, null);
     if (!saved || saved.length === 0) {
       save(LS_PETS, DEFAULT_PETS);
       return DEFAULT_PETS;
     }
-    return saved;
+    // Auto-migrate Luna to Perla if present in storage
+    const updated = saved.map(p => {
+      if (p.name === 'Luna' || p.id === 'pet_luna') {
+        return { ...p, id: 'pet_perla', name: 'Perla' };
+      }
+      return p;
+    });
+    return updated;
   });
 
   // Load events or seed with default sample events
@@ -539,7 +546,14 @@ export default function PetsTracker() {
       save(LS_EVENTS, DEFAULT_EVENTS);
       return DEFAULT_EVENTS;
     }
-    return saved;
+    // Auto-migrate events associated with Luna to Perla
+    const updated = saved.map(e => {
+      if (e.petId === 'pet_luna') {
+        return { ...e, petId: 'pet_perla' };
+      }
+      return e;
+    });
+    return updated;
   });
 
   const [activePetId, setActivePetId] = useState(() => pets[0]?.id || null);
