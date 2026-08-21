@@ -1275,10 +1275,11 @@ button, input, select, textarea {
 
 /* Dot Types */
 .dot-food { background-color: #10b981; }
+.dot-vaccine { background-color: #6366f1; }
 .dot-tick { background-color: #f59e0b; }
 .dot-dewormer { background-color: #3b82f6; }
 .dot-illness { background-color: #ef4444; }
-.dot-treatment { background-color: #8b5cf6; }
+.dot-treatment { background-color: #ec4899; }
 
 /* ============================================================
    Custom Calendar
