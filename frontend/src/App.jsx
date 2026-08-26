@@ -4,6 +4,7 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import PricingPage from './pages/PricingPage';
+import PublicPetProfilePage from './pages/PublicPetProfilePage';
 import AppShell from './pages/AppShell';
 import './index.css';
 
@@ -20,6 +21,7 @@ export default function App() {
       <Route path="/precios"  element={<PricingPage />} />
       <Route path="/login"    element={<LoginPage />} />
       <Route path="/registro" element={<RegisterPage />} />
+      <Route path="/public/pet/:petId" element={<PublicPetProfilePage />} />
       <Route path="/app/*"    element={
         <ProtectedRoute>
           <AppShell />
