@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   PlusCircle, Edit2, Trash2,
-  Heart, Pill, Bug,
-  Apple, Thermometer, Syringe, X, PawPrint
+  Pill, Bug,
+  Apple, Thermometer, Syringe, X, PawPrint,
+  Users, UserPlus, Shield, Globe, Lock, Crown,
+  Stethoscope, Copy, Check, ExternalLink, AlertCircle
 } from 'lucide-react';
 import Dialog from './Dialog';
 import CustomCalendar from './CustomCalendar';
@@ -14,6 +17,55 @@ const load = (key, def) => { try { return JSON.parse(localStorage.getItem(key)) 
 const save = (key, val) => localStorage.setItem(key, JSON.stringify(val));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 const today = () => new Date().toISOString().slice(0, 10);
+
+// ── Roles & Permissions Constants ─────────────────────────────
+const ROLES = {
+  principal: {
+    key: 'principal',
+    label: 'Dueño Principal',
+    badge: '👑 Dueño Principal',
+    icon: <Crown size={15} />,
+    color: 'hsl(34, 90%, 44%)',
+    bg: 'hsla(38, 95%, 50%, 0.12)',
+    border: 'hsla(38, 95%, 50%, 0.3)',
+    desc: 'Control total: edita asuntos de la mascota, administra los 3 perfiles asociados y conmuta el perfil público.',
+  },
+  co_owner: {
+    key: 'co_owner',
+    label: 'Segundo Dueño',
+    badge: '✏️ Segundo Dueño',
+    icon: <Edit2 size={15} />,
+    color: 'hsl(208, 80%, 45%)',
+    bg: 'hsla(208, 80%, 50%, 0.12)',
+    border: 'hsla(208, 80%, 50%, 0.3)',
+    desc: 'Puede editar características del perfil de la mascota y agregar tratamientos/eventos.',
+  },
+  vet_reader: {
+    key: 'vet_reader',
+    label: 'Veterinario / Lector',
+    badge: '🩺 Veterinario / Lector',
+    icon: <Stethoscope size={15} />,
+    color: 'hsl(148, 60%, 35%)',
+    bg: 'hsla(148, 60%, 40%, 0.12)',
+    border: 'hsla(148, 60%, 40%, 0.3)',
+    desc: 'Solo lectura de características. Puede registrar tratamientos, vacunas y eventos de salud.',
+  },
+};
+
+const MAX_ASSOCIATED_PROFILES = 3;
+
+const defaultProfiles = () => [
+  { id: 'p-owner-1', name: 'Dueño Principal', email: 'propietario@ejemplo.com', role: 'principal' }
+];
+
+// Normalize pet to guarantee multi-profile & public fields exist
+const normalizePet = (p) => ({
+  ...p,
+  isPublic: p.isPublic ?? false,
+  associatedProfiles: (p.associatedProfiles && p.associatedProfiles.length > 0)
+    ? p.associatedProfiles
+    : defaultProfiles(),
+});
 
 // ── Constants ─────────────────────────────────────────────────
 const SPECIES = [
@@ -54,6 +106,15 @@ const emptyPet = () => ({
   adoptionDate: '',
   estimatedBirthdate: '',
   medicalHistory: { heartworm: false, distemper: false, parvovirus: false },
+  isPublic: false,
+  associatedProfiles: defaultProfiles(),
+});
+
+const emptyProfile = () => ({
+  id: uid(),
+  name: '',
+  email: '',
+  role: 'co_owner',
 });
 
 const emptyEvent = (type = 'food', petId = '') => ({
@@ -73,7 +134,6 @@ const formatDate = (str) => {
 
 const getSpecies = (s) => SPECIES.find(x => x.value === s) || SPECIES[4];
 
-// Calculate human-readable age from birthdate string 'YYYY-MM-DD'
 const calcAge = (birthdate) => {
   if (!birthdate) return null;
   const birth = new Date(birthdate);
@@ -86,12 +146,11 @@ const calcAge = (birthdate) => {
   return `${years} año${years !== 1 ? 's' : ''}${months > 0 ? ` ${months}m` : ''}`;
 };
 
-// Get the next upcoming dose event (tick or dewormer) for a pet within N days
 const nextDoseForPet = (petId, allEvents, withinDays = 20) => {
-  const today = new Date();
+  const todayDate = new Date();
   return allEvents
     .filter(e => e.petId === petId && (e.type === 'tick' || e.type === 'dewormer') && e.nextDoseDate)
-    .map(e => ({ ...e, diff: Math.ceil((new Date(e.nextDoseDate) - today) / 86400000) }))
+    .map(e => ({ ...e, diff: Math.ceil((new Date(e.nextDoseDate) - todayDate) / 86400000) }))
     .filter(e => e.diff <= withinDays)
     .sort((a, b) => a.diff - b.diff)[0] || null;
 };
@@ -108,12 +167,13 @@ const eventLabel = (ev) => {
 };
 
 // ================================================================
-// PetForm — top-level component to avoid unmount on parent re-render
+// PetForm Component
 // ================================================================
-function PetForm({ data, onChange }) {
+function PetForm({ data, onChange, readOnly = false }) {
   if (!data) return null;
 
   const toggleMedical = (key) => {
+    if (readOnly) return;
     onChange({
       ...data,
       medicalHistory: { ...(data.medicalHistory || {}), [key]: !data.medicalHistory?.[key] },
@@ -122,12 +182,24 @@ function PetForm({ data, onChange }) {
 
   return (
     <>
+      {readOnly && (
+        <div style={{
+          padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)',
+          background: 'hsla(148,60%,40%,0.10)', border: '1px solid hsla(148,60%,40%,0.25)',
+          fontSize: '0.82rem', color: 'hsl(148,60%,30%)', display: 'flex', alignItems: 'center', gap: '0.5rem',
+          marginBottom: '1rem'
+        }}>
+          <AlertCircle size={16} /> Modo Solo Lectura: Tu rol no te permite modificar las características principales de la mascota.
+        </div>
+      )}
+
       {/* ── Nombre ── */}
       <div className="form-group">
         <label className="form-label">Nombre *</label>
         <input
           className="form-input"
           value={data.name}
+          disabled={readOnly}
           onChange={e => onChange({ ...data, name: e.target.value })}
           placeholder="ej. Max"
           autoFocus
@@ -141,6 +213,7 @@ function PetForm({ data, onChange }) {
           <select
             className="form-select"
             value={data.species}
+            disabled={readOnly}
             onChange={e => onChange({ ...data, species: e.target.value })}
           >
             {SPECIES.map(s => <option key={s.value} value={s.value}>{s.emoji} {s.label}</option>)}
@@ -151,6 +224,7 @@ function PetForm({ data, onChange }) {
           <input
             className="form-input"
             value={data.breed}
+            disabled={readOnly}
             onChange={e => onChange({ ...data, breed: e.target.value })}
             placeholder="ej. Labrador"
           />
@@ -159,14 +233,14 @@ function PetForm({ data, onChange }) {
 
       {/* ── ¿Adoptado? ── */}
       <div className="form-group">
-        <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', userSelect: 'none' }}>
+        <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: readOnly ? 'not-allowed' : 'pointer', userSelect: 'none' }}>
           <div
-            onClick={() => onChange({ ...data, adopted: !data.adopted })}
+            onClick={() => !readOnly && onChange({ ...data, adopted: !data.adopted })}
             style={{
               width: 44, height: 24, borderRadius: 999,
               background: data.adopted ? 'var(--pets-500)' : 'var(--border)',
               position: 'relative', transition: 'background 0.25s',
-              cursor: 'pointer', flexShrink: 0,
+              cursor: readOnly ? 'not-allowed' : 'pointer', flexShrink: 0, opacity: readOnly ? 0.7 : 1
             }}
           >
             <div style={{
@@ -188,6 +262,7 @@ function PetForm({ data, onChange }) {
             <input
               className="form-input"
               type="date"
+              disabled={readOnly}
               value={data.adoptionDate || ''}
               onChange={e => onChange({ ...data, adoptionDate: e.target.value })}
             />
@@ -197,12 +272,10 @@ function PetForm({ data, onChange }) {
             <input
               className="form-input"
               type="date"
+              disabled={readOnly}
               value={data.estimatedBirthdate || ''}
               onChange={e => onChange({ ...data, estimatedBirthdate: e.target.value })}
             />
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.3rem', display: 'block' }}>
-              Fecha aproximada si no se conoce la exacta
-            </span>
           </div>
         </div>
       ) : (
@@ -211,6 +284,7 @@ function PetForm({ data, onChange }) {
           <input
             className="form-input"
             type="date"
+            disabled={readOnly}
             value={data.birthdate}
             onChange={e => onChange({ ...data, birthdate: e.target.value })}
           />
@@ -226,19 +300,21 @@ function PetForm({ data, onChange }) {
               key={key}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.65rem',
-                cursor: 'pointer', padding: '0.55rem 0.75rem',
+                cursor: readOnly ? 'not-allowed' : 'pointer', padding: '0.55rem 0.75rem',
                 borderRadius: 'var(--radius-sm)',
                 background: data.medicalHistory?.[key] ? 'hsla(4,75%,52%,0.08)' : 'var(--surface-2)',
                 border: `1.5px solid ${data.medicalHistory?.[key] ? 'hsla(4,75%,52%,0.35)' : 'var(--border)'}`,
                 transition: 'all 0.18s',
                 userSelect: 'none',
+                opacity: readOnly ? 0.8 : 1
               }}
             >
               <input
                 type="checkbox"
+                disabled={readOnly}
                 checked={!!data.medicalHistory?.[key]}
                 onChange={() => toggleMedical(key)}
-                style={{ accentColor: 'var(--danger)', width: 16, height: 16, cursor: 'pointer' }}
+                style={{ accentColor: 'var(--danger)', width: 16, height: 16, cursor: readOnly ? 'not-allowed' : 'pointer' }}
               />
               <span style={{ fontSize: '1rem' }}>{emoji}</span>
               <span style={{
@@ -258,9 +334,10 @@ function PetForm({ data, onChange }) {
             <button
               key={c}
               type="button"
+              disabled={readOnly}
               className={`color-chip ${data.color === c ? 'selected' : ''}`}
-              style={{ background: c }}
-              onClick={() => onChange({ ...data, color: c })}
+              style={{ background: c, opacity: readOnly ? 0.7 : 1 }}
+              onClick={() => !readOnly && onChange({ ...data, color: c })}
               aria-label={`Color ${c}`}
             />
           ))}
@@ -272,6 +349,7 @@ function PetForm({ data, onChange }) {
         <label className="form-label">Notas</label>
         <textarea
           className="form-textarea"
+          disabled={readOnly}
           value={data.notes}
           onChange={e => onChange({ ...data, notes: e.target.value })}
           placeholder="Notas adicionales..."
@@ -282,7 +360,57 @@ function PetForm({ data, onChange }) {
 }
 
 // ================================================================
-// EventForm — top-level component to avoid unmount on parent re-render
+// ProfileForm Component (Dialog to add/edit an associated profile)
+// ================================================================
+function ProfileForm({ data, onChange }) {
+  if (!data) return null;
+
+  return (
+    <>
+      <div className="form-group">
+        <label className="form-label">Nombre del usuario o profesional *</label>
+        <input
+          className="form-input"
+          value={data.name}
+          onChange={e => onChange({ ...data, name: e.target.value })}
+          placeholder="ej. Dra. Laura Pérez (Veterinaria) / Carlos (Co-dueño)"
+          autoFocus
+        />
+      </div>
+
+      <div className="form-group">
+        <label className="form-label">Correo electrónico</label>
+        <input
+          className="form-input"
+          type="email"
+          value={data.email}
+          onChange={e => onChange({ ...data, email: e.target.value })}
+          placeholder="ej. contacto@veterinaria.com"
+        />
+      </div>
+
+      <div className="form-group">
+        <label className="form-label">Rol y Permisos</label>
+        <select
+          className="form-select"
+          value={data.role}
+          onChange={e => onChange({ ...data, role: e.target.value })}
+        >
+          <option value="co_owner">✏️ Segundo Dueño (Edita características + Agrega eventos)</option>
+          <option value="vet_reader">🩺 Veterinario / Lector (Solo lectura características + Agrega eventos)</option>
+        </select>
+        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.4rem', display: 'block', lineHeight: 1.4 }}>
+          {data.role === 'co_owner'
+            ? '📌 Puede modificar los datos de la mascota (nombre, raza, antecedentes) y agregar tratamientos o eventos.'
+            : '📌 No puede editar los datos principales de la mascota, pero SÍ tiene acceso para registrar tratamientos, vacunas y eventos clínicos.'}
+        </span>
+      </div>
+    </>
+  );
+}
+
+// ================================================================
+// EventForm Component
 // ================================================================
 function EventForm({ data, onChange }) {
   if (!data) return null;
@@ -459,38 +587,54 @@ function EventForm({ data, onChange }) {
 // Main PetsTracker component
 // ================================================================
 export default function PetsTracker() {
-  const [pets, setPets] = useState(() => load(LS_PETS, []));
+  const [pets, setPets] = useState(() => load(LS_PETS, []).map(normalizePet));
   const [events, setEvents] = useState(() => load(LS_EVENTS, []));
 
   const [activePetId, setActivePetId] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
 
+  // Simulated active user role for testing permissions
+  const [activeRole, setActiveRole] = useState('principal');
+
   const [petDialogOpen, setPetDialogOpen] = useState(false);
   const [petDialogData, setPetDialogData] = useState(null);
+
+  // Associated profile dialog state
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [profileDialogData, setProfileDialogData] = useState(null);
+  const [profileError, setProfileError] = useState('');
+
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
   const [eventDialogData, setEventDialogData] = useState(null);
   const [dayDialog, setDayDialog] = useState({ open: false, date: '', events: [] });
   const [deleteConfirm, setDeleteConfirm] = useState({ open: false, petId: null });
   const [histFilter, setHistFilter] = useState({ month: '', type: 'all' });
 
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
   useEffect(() => save(LS_PETS, pets), [pets]);
   useEffect(() => save(LS_EVENTS, events), [events]);
 
-  const activePet = pets.find(p => p.id === activePetId);
+  const activePetRaw = pets.find(p => p.id === activePetId);
+  const activePet = activePetRaw ? normalizePet(activePetRaw) : null;
   const petEvents = events.filter(e => e.petId === activePetId);
   const calEvents = petEvents.map(e => ({ date: e.date, type: e.type }));
+
+  // Permissions according to active simulated role
+  const canManagePet = activeRole === 'principal';
+  const canEditCharacteristics = activeRole === 'principal' || activeRole === 'co_owner';
+  const canAddEvents = true; // All 3 associated profiles can add events!
 
   // ── Pet CRUD ─────────────────────────────────────────────────
   const MAX_PETS = 4;
   const atLimit = pets.length >= MAX_PETS;
   const openNewPet = () => { if (atLimit) return; setPetDialogData(emptyPet()); setPetDialogOpen(true); };
-  const openEditPet = (pet) => { setPetDialogData({ ...pet }); setPetDialogOpen(true); };
+  const openEditPet = (pet) => { setPetDialogData({ ...normalizePet(pet) }); setPetDialogOpen(true); };
   const closePetDialog = () => { setPetDialogOpen(false); setPetDialogData(null); };
 
   const savePet = () => {
     const d = petDialogData;
     if (!d?.name?.trim()) return;
-    // Block adding a new pet beyond the limit (editing existing is fine)
     const isNew = !pets.some(p => p.id === d.id);
     if (isNew && atLimit) return;
     setPets(prev => {
@@ -503,10 +647,82 @@ export default function PetsTracker() {
   };
 
   const deletePet = (id) => {
+    if (!canManagePet) return;
     setPets(prev => prev.filter(p => p.id !== id));
     setEvents(prev => prev.filter(e => e.petId !== id));
     if (activePetId === id) setActivePetId(null);
     setDeleteConfirm({ open: false, petId: null });
+  };
+
+  // ── Toggle Public Profile ─────────────────────────────────────
+  const togglePublicProfile = () => {
+    if (!canManagePet || !activePet) return;
+    const updated = { ...activePet, isPublic: !activePet.isPublic };
+    setPets(prev => prev.map(p => p.id === activePet.id ? updated : p));
+  };
+
+  const copyPublicLink = () => {
+    if (!activePet) return;
+    const url = `${window.location.origin}/public/pet/${activePet.id}`;
+    navigator.clipboard.writeText(url);
+    setCopiedUrl(true);
+    setTimeout(() => setCopiedUrl(false), 2500);
+  };
+
+  // ── Associated Profiles CRUD (Max 3) ─────────────────────────
+  const openAddProfile = () => {
+    if (!canManagePet) return;
+    setProfileError('');
+    if (activePet.associatedProfiles.length >= MAX_ASSOCIATED_PROFILES) {
+      setProfileError('Límite de 3 perfiles alcanzado. No se pueden agregar más perfiles a esta mascota.');
+      return;
+    }
+    setProfileDialogData(emptyProfile());
+    setProfileDialogOpen(true);
+  };
+
+  const openEditProfile = (profile) => {
+    if (!canManagePet) return;
+    setProfileError('');
+    setProfileDialogData({ ...profile });
+    setProfileDialogOpen(true);
+  };
+
+  const closeProfileDialog = () => {
+    setProfileDialogOpen(false);
+    setProfileDialogData(null);
+    setProfileError('');
+  };
+
+  const saveAssociatedProfile = () => {
+    const prof = profileDialogData;
+    if (!prof?.name?.trim()) return;
+
+    const currentProfiles = activePet.associatedProfiles || [];
+    const isNew = !currentProfiles.some(p => p.id === prof.id);
+
+    if (isNew && currentProfiles.length >= MAX_ASSOCIATED_PROFILES) {
+      setProfileError(`Máximo ${MAX_ASSOCIATED_PROFILES} perfiles asociados permitidos por mascota.`);
+      return;
+    }
+
+    let updatedProfiles;
+    if (isNew) {
+      updatedProfiles = [...currentProfiles, prof];
+    } else {
+      updatedProfiles = currentProfiles.map(p => p.id === prof.id ? prof : p);
+    }
+
+    const updatedPet = { ...activePet, associatedProfiles: updatedProfiles };
+    setPets(prev => prev.map(p => p.id === activePet.id ? updatedPet : p));
+    closeProfileDialog();
+  };
+
+  const deleteAssociatedProfile = (profId) => {
+    if (!canManagePet) return;
+    const updatedProfiles = activePet.associatedProfiles.filter(p => p.id !== profId);
+    const updatedPet = { ...activePet, associatedProfiles: updatedProfiles };
+    setPets(prev => prev.map(p => p.id === activePet.id ? updatedPet : p));
   };
 
   // ── Event CRUD ───────────────────────────────────────────────
@@ -574,7 +790,7 @@ export default function PetsTracker() {
           <h1 className="section-title" style={{ color: 'var(--pets-500)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             <PawPrint size={26} style={{ color: 'var(--pets-500)' }} /> Panas
           </h1>
-          <p className="section-subtitle">Seguimiento de salud, alimentación y cuidado de tu mascota</p>
+          <p className="section-subtitle">Seguimiento de salud, alimentación, tratamientos y perfiles asociados</p>
         </div>
         <button
           className="btn btn-primary-pets"
@@ -618,6 +834,7 @@ export default function PetsTracker() {
           }}>{pets.length}/{MAX_PETS} mascota{pets.length !== 1 ? 's' : ''}{atLimit ? ' · límite alcanzado' : ''}</span>
         </div>
       )}
+
       {pets.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">🐾</div>
@@ -627,10 +844,11 @@ export default function PetsTracker() {
           </button>
         </div>
       ) : (
-        <div className="pets-grid" style={{ marginBottom: '2rem' }}>
+        <div className="pets-grid" style={{ marginBottom: '1.5rem' }}>
           {pets.map(pet => {
             const sp = getSpecies(pet.species);
             const evCount = events.filter(e => e.petId === pet.id).length;
+            const normP = normalizePet(pet);
             return (
               <div
                 key={pet.id}
@@ -646,17 +864,25 @@ export default function PetsTracker() {
                     {sp.emoji}
                   </div>
                   <div className="flex gap-2" onClick={e => e.stopPropagation()}>
-                    <button className="btn-icon" onClick={() => openEditPet(pet)} aria-label="Editar">
-                      <Edit2 size={13} />
-                    </button>
                     <button
                       className="btn-icon"
-                      style={{ color: 'var(--danger)' }}
-                      onClick={() => setDeleteConfirm({ open: true, petId: pet.id })}
-                      aria-label="Eliminar"
+                      onClick={() => openEditPet(pet)}
+                      disabled={!canEditCharacteristics}
+                      title={!canEditCharacteristics ? 'No tienes permiso para editar' : 'Editar'}
+                      aria-label="Editar"
                     >
-                      <Trash2 size={13} />
+                      <Edit2 size={13} />
                     </button>
+                    {canManagePet && (
+                      <button
+                        className="btn-icon"
+                        style={{ color: 'var(--danger)' }}
+                        onClick={() => setDeleteConfirm({ open: true, petId: pet.id })}
+                        aria-label="Eliminar"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
                   </div>
                 </div>
                 <div className="pet-name">{pet.name}</div>
@@ -679,32 +905,32 @@ export default function PetsTracker() {
                     )}
                   </div>
                 )}
-                {(() => {
-                  const dose = nextDoseForPet(pet.id, events);
-                  if (!dose) return null;
-                  const label = dose.type === 'tick' ? '🐛 Anti-garrapatas' : '💊 Desparasitante';
-                  const isOverdue = dose.diff <= 0;
-                  const isSoon = dose.diff <= 7;
-                  return (
-                    <div style={{
-                      marginTop: '0.5rem',
-                      padding: '0.35rem 0.6rem',
-                      borderRadius: 'var(--radius-sm)',
-                      background: isOverdue ? 'hsla(4,75%,52%,0.10)' : isSoon ? 'hsla(38,92%,48%,0.12)' : 'hsla(208,80%,50%,0.08)',
-                      border: `1px solid ${isOverdue ? 'hsla(4,75%,52%,0.25)' : isSoon ? 'hsla(38,92%,48%,0.25)' : 'hsla(208,80%,50%,0.18)'}`,
-                      fontSize: '0.75rem',
-                      color: isOverdue ? 'var(--danger)' : isSoon ? 'var(--warning)' : 'var(--info)',
-                      fontWeight: 600,
+
+                {/* Profile count & Public badge */}
+                <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+                  <span style={{
+                    fontSize: '0.7rem', fontWeight: 600, padding: '0.15rem 0.45rem', borderRadius: 999,
+                    background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text-secondary)'
+                  }}>
+                    👥 {normP.associatedProfiles.length}/3 Perfiles
+                  </span>
+                  {normP.isPublic ? (
+                    <span style={{
+                      fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.45rem', borderRadius: 999,
+                      background: 'hsla(145,65%,42%,0.12)', color: 'hsl(145,65%,35%)', border: '1px solid hsla(145,65%,42%,0.25)'
                     }}>
-                      {label}{dose.product ? ` (${dose.product})` : ''}:{' '}
-                      {isOverdue
-                        ? `¡Vencida! (${formatDate(dose.nextDoseDate)})`
-                        : dose.diff === 0
-                          ? `¡Hoy! (${formatDate(dose.nextDoseDate)})`
-                          : `en ${dose.diff} días — ${formatDate(dose.nextDoseDate)}`}
-                    </div>
-                  );
-                })()}
+                      🌐 Público
+                    </span>
+                  ) : (
+                    <span style={{
+                      fontSize: '0.7rem', fontWeight: 600, padding: '0.15rem 0.45rem', borderRadius: 999,
+                      background: 'hsla(0,0%,50%,0.08)', color: 'var(--text-muted)', border: '1px solid var(--border)'
+                    }}>
+                      🔒 Privado
+                    </span>
+                  )}
+                </div>
+
                 <div className="mt-2">
                   <span className="badge badge-pets">{evCount} evento{evCount !== 1 ? 's' : ''}</span>
                 </div>
@@ -717,6 +943,53 @@ export default function PetsTracker() {
       {/* Active pet detail */}
       {activePet && (
         <div className="card card-pets">
+          {/* Simulated Role Switcher Bar */}
+          <div style={{
+            padding: '0.75rem 1rem', borderRadius: 'var(--radius)',
+            background: 'var(--surface-2)', border: '1px solid var(--border)',
+            marginBottom: '1.25rem', display: 'flex', alignItems: 'center',
+            justify: 'space-between', flexWrap: 'wrap', gap: '0.75rem'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <Shield size={16} style={{ color: 'var(--pets-500)' }} />
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Simular Rol de Acceso:
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              {Object.values(ROLES).map(r => (
+                <button
+                  key={r.key}
+                  onClick={() => setActiveRole(r.key)}
+                  style={{
+                    padding: '0.3rem 0.65rem', borderRadius: 'var(--radius-full)',
+                    fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer',
+                    background: activeRole === r.key ? r.bg : 'var(--bg-card)',
+                    color: activeRole === r.key ? r.color : 'var(--text-secondary)',
+                    border: `1.5px solid ${activeRole === r.key ? r.border : 'var(--border)'}`,
+                    transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '0.3rem'
+                  }}
+                >
+                  {r.icon} {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Active Role Description Banner */}
+          <div style={{
+            padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)',
+            background: currentRoleConfig.bg, border: `1px solid ${currentRoleConfig.border}`,
+            fontSize: '0.8rem', color: currentRoleConfig.color, marginBottom: '1.25rem',
+            display: 'flex', alignItems: 'center', gap: '0.5rem'
+          }}>
+            {currentRoleConfig.icon}
+            <div>
+              <strong>{currentRoleConfig.badge}:</strong> {currentRoleConfig.desc}
+            </div>
+          </div>
+
+          {/* Active Pet Header */}
           <div className="flex items-center justify-between" style={{ marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div className="flex items-center gap-2">
               <div style={{
@@ -734,7 +1007,7 @@ export default function PetsTracker() {
               </div>
             </div>
             <div className="module-tabs">
-              {['overview', 'calendar', 'history', 'profile'].map(tab => (
+              {['overview', 'calendar', 'history', 'profile', 'access'].map(tab => (
                 <button
                   key={tab}
                   className={`module-tab ${activeTab === tab ? 'active-pets' : ''}`}
@@ -744,7 +1017,8 @@ export default function PetsTracker() {
                     overview: 'Resumen',
                     calendar: 'Calendario',
                     history: 'Historial',
-                    profile: `Perfil`,
+                    profile: 'Perfil',
+                    access: `Perfiles (3) & Público`,
                   }[tab]}
                 </button>
               ))}
@@ -883,7 +1157,7 @@ export default function PetsTracker() {
             </>
           )}
 
-          {/* ── Perfil ── */}
+          {/* ── Perfil de la Mascota ── */}
           {activeTab === 'profile' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
 
@@ -1013,14 +1287,215 @@ export default function PetsTracker() {
                 </div>
               )}
 
-              {/* Editar perfil shortcut */}
-              <button
-                className="btn btn-ghost"
-                style={{ alignSelf: 'flex-start', fontSize: '0.82rem' }}
-                onClick={() => openEditPet(activePet)}
-              >
-                <Edit2 size={13} /> Editar perfil
-              </button>
+              {/* Editar perfil button / permission warning */}
+              {canEditCharacteristics ? (
+                <button
+                  className="btn btn-ghost"
+                  style={{ alignSelf: 'flex-start', fontSize: '0.82rem' }}
+                  onClick={() => openEditPet(activePet)}
+                >
+                  <Edit2 size={13} /> Editar perfil y características
+                </button>
+              ) : (
+                <div style={{
+                  padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)',
+                  background: 'hsla(148,60%,40%,0.08)', border: '1px solid hsla(148,60%,40%,0.2)',
+                  fontSize: '0.8rem', color: 'hsl(148,60%,30%)', display: 'flex', alignItems: 'center', gap: '0.4rem'
+                }}>
+                  <Lock size={14} /> El rol <strong>Veterinario / Lector</strong> no tiene permisos para editar las características principales del perfil.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── Perfiles & Público Tab ── */}
+          {activeTab === 'access' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+
+              {/* Card 1: Perfiles Asociados (Máximo 3) */}
+              <div className="card" style={{ padding: '1.25rem', border: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <div>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <Users size={18} style={{ color: 'var(--pets-500)' }} /> Perfiles Asociados
+                    </h3>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.2rem 0 0' }}>
+                      Hasta máximo 3 perfiles (ej. 2 dueños y 1 veterinario). Todos pueden registrar eventos y tratamientos.
+                    </p>
+                  </div>
+
+                  <span style={{
+                    fontSize: '0.78rem', fontWeight: 700, padding: '0.2rem 0.65rem',
+                    borderRadius: 999, background: 'var(--surface-2)', border: '1px solid var(--border)'
+                  }}>
+                    {activePet.associatedProfiles.length}/3 perfiles
+                  </span>
+                </div>
+
+                {/* Profiles list */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                  {activePet.associatedProfiles.map(prof => {
+                    const rCfg = ROLES[prof.role] || ROLES.co_owner;
+                    return (
+                      <div key={prof.id} style={{
+                        padding: '0.85rem 1rem', borderRadius: 'var(--radius-sm)',
+                        background: 'var(--surface-2)', border: '1px solid var(--border)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <div style={{
+                            width: 38, height: 38, borderRadius: '50%',
+                            background: rCfg.bg, border: `1.5px solid ${rCfg.border}`,
+                            color: rCfg.color, display: 'flex', alignItems: 'center', justifyContent: 'center'
+                          }}>
+                            {rCfg.icon}
+                          </div>
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                              {prof.name}
+                            </div>
+                            {prof.email && (
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{prof.email}</div>
+                            )}
+                            <div style={{ fontSize: '0.75rem', color: rCfg.color, fontWeight: 600, marginTop: '0.1rem' }}>
+                              {rCfg.badge}
+                            </div>
+                          </div>
+                        </div>
+
+                        {canManagePet && (
+                          <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            {prof.role !== 'principal' && (
+                              <>
+                                <button
+                                  className="btn-icon"
+                                  onClick={() => openEditProfile(prof)}
+                                  title="Editar perfil asociado"
+                                  aria-label="Editar perfil"
+                                >
+                                  <Edit2 size={13} />
+                                </button>
+                                <button
+                                  className="btn-icon"
+                                  style={{ color: 'var(--danger)' }}
+                                  onClick={() => deleteAssociatedProfile(prof.id)}
+                                  title="Eliminar perfil asociado"
+                                  aria-label="Eliminar perfil"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Add profile button */}
+                {canManagePet ? (
+                  <button
+                    className="btn btn-ghost"
+                    onClick={openAddProfile}
+                    disabled={activePet.associatedProfiles.length >= MAX_ASSOCIATED_PROFILES}
+                    style={{
+                      fontSize: '0.85rem', width: '100%', justifyContent: 'center',
+                      opacity: activePet.associatedProfiles.length >= MAX_ASSOCIATED_PROFILES ? 0.5 : 1
+                    }}
+                  >
+                    <UserPlus size={16} />
+                    {activePet.associatedProfiles.length >= MAX_ASSOCIATED_PROFILES
+                      ? 'Límite máximo de 3 perfiles alcanzado'
+                      : 'Agregar Perfil Asociado (Máx 3)'}
+                  </button>
+                ) : (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                    Solo el <strong>Dueño Principal</strong> puede agregar o administrar perfiles asociados.
+                  </div>
+                )}
+              </div>
+
+              {/* Card 2: Perfil Público y Registro Clínico */}
+              <div className="card" style={{ padding: '1.25rem', border: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <Globe size={18} style={{ color: activePet.isPublic ? 'var(--success)' : 'var(--text-muted)' }} /> Perfil Público & Historia Clínica
+                    </h3>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.2rem 0 0' }}>
+                      Permite compartir los detalles y tratamientos de la mascota mediante un enlace público.
+                    </p>
+                  </div>
+
+                  {/* Toggle switch */}
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: canManagePet ? 'pointer' : 'not-allowed' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: activePet.isPublic ? 'var(--success)' : 'var(--text-muted)' }}>
+                      {activePet.isPublic ? 'Público Activado' : 'Desactivado'}
+                    </span>
+                    <div
+                      onClick={togglePublicProfile}
+                      style={{
+                        width: 46, height: 24, borderRadius: 999,
+                        background: activePet.isPublic ? 'var(--success)' : 'var(--border)',
+                        position: 'relative', transition: 'background 0.25s',
+                        cursor: canManagePet ? 'pointer' : 'not-allowed', opacity: canManagePet ? 1 : 0.6
+                      }}
+                    >
+                      <div style={{
+                        position: 'absolute', top: 3, left: activePet.isPublic ? 25 : 3,
+                        width: 18, height: 18, borderRadius: '50%',
+                        background: '#fff', transition: 'left 0.25s',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                      }} />
+                    </div>
+                  </label>
+                </div>
+
+                {activePet.isPublic ? (
+                  <div style={{
+                    padding: '1rem', borderRadius: 'var(--radius-sm)',
+                    background: 'hsla(145,65%,42%,0.08)', border: '1px solid hsla(145,65%,42%,0.25)',
+                    display: 'flex', flexDirection: 'column', gap: '0.75rem'
+                  }}>
+                    <div style={{ fontSize: '0.85rem', color: 'hsl(145,65%,28%)', fontWeight: 600 }}>
+                      🌐 El perfil público de <strong>{activePet.name}</strong> está activo. Cualquier persona con el enlace podrá ver su historia clínica y tratamientos.
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        onClick={copyPublicLink}
+                        style={{ gap: '0.4rem' }}
+                      >
+                        {copiedUrl ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
+                        {copiedUrl ? '¡Enlace copiado!' : 'Copiar enlace público'}
+                      </button>
+                      <Link
+                        to={`/public/pet/${activePet.id}`}
+                        target="_blank"
+                        className="btn btn-primary-pets btn-sm"
+                        style={{ gap: '0.4rem', textDecoration: 'none' }}
+                      >
+                        <ExternalLink size={14} /> Ver Perfil Público
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{
+                    padding: '1rem', borderRadius: 'var(--radius-sm)',
+                    background: 'var(--surface-2)', border: '1px solid var(--border)',
+                    fontSize: '0.82rem', color: 'var(--text-muted)'
+                  }}>
+                    🔒 El perfil está en modo <strong>privado</strong>. Solo los perfiles asociados autorizados pueden acceder a la información médica de {activePet.name}.
+                    {!canManagePet && (
+                      <div style={{ marginTop: '0.4rem', color: 'var(--text-secondary)' }}>
+                        *(Solo el Dueño Principal puede activar el perfil público)*
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
             </div>
           )}
         </div>
@@ -1075,6 +1550,7 @@ export default function PetsTracker() {
 
       {/* ── Dialogs ── */}
 
+      {/* Pet Dialog */}
       <Dialog
         open={petDialogOpen}
         onClose={closePetDialog}
@@ -1083,13 +1559,41 @@ export default function PetsTracker() {
         footer={
           <>
             <button className="btn btn-ghost" onClick={closePetDialog}>Cancelar</button>
-            <button className="btn btn-primary-pets" onClick={savePet} id="btn-save-pet">Guardar</button>
+            {canEditCharacteristics && (
+              <button className="btn btn-primary-pets" onClick={savePet} id="btn-save-pet">Guardar</button>
+            )}
           </>
         }
       >
-        <PetForm data={petDialogData} onChange={setPetDialogData} />
+        <PetForm data={petDialogData} onChange={setPetDialogData} readOnly={!canEditCharacteristics} />
       </Dialog>
 
+      {/* Associated Profile Dialog */}
+      <Dialog
+        open={profileDialogOpen}
+        onClose={closeProfileDialog}
+        title={profileDialogData?.id && activePet?.associatedProfiles?.some(p => p.id === profileDialogData.id) ? 'Editar Perfil Asociado' : 'Agregar Perfil Asociado (Máx 3)'}
+        accent="pets"
+        footer={
+          <>
+            <button className="btn btn-ghost" onClick={closeProfileDialog}>Cancelar</button>
+            <button className="btn btn-primary-pets" onClick={saveAssociatedProfile}>Guardar Perfil</button>
+          </>
+        }
+      >
+        {profileError && (
+          <div style={{
+            padding: '0.6rem 0.85rem', borderRadius: 'var(--radius-sm)',
+            background: 'hsla(4,75%,52%,0.10)', border: '1px solid hsla(4,75%,52%,0.25)',
+            fontSize: '0.82rem', color: 'var(--danger)', marginBottom: '1rem'
+          }}>
+            {profileError}
+          </div>
+        )}
+        <ProfileForm data={profileDialogData} onChange={setProfileDialogData} />
+      </Dialog>
+
+      {/* Event Dialog */}
       <Dialog
         open={eventDialogOpen}
         onClose={closeEventDialog}
@@ -1105,6 +1609,7 @@ export default function PetsTracker() {
         <EventForm data={eventDialogData} onChange={setEventDialogData} />
       </Dialog>
 
+      {/* Day events Dialog */}
       <Dialog
         open={dayDialog.open}
         onClose={() => setDayDialog({ open: false, date: '', events: [] })}
@@ -1129,6 +1634,7 @@ export default function PetsTracker() {
         </div>
       </Dialog>
 
+      {/* Delete confirm Dialog */}
       <Dialog
         open={deleteConfirm.open}
         onClose={() => setDeleteConfirm({ open: false, petId: null })}
