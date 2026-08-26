@@ -41,9 +41,19 @@ const ILLNESS_SUBTYPES = ['Diarrea', 'Vómito', 'Fiebre', 'Letargo', 'Inapetenci
 const FOOD_TYPES = ['Croquetas', 'Comida húmeda', 'BARF/Natural', 'Snacks', 'Otro'];
 
 // ── Empty factories ───────────────────────────────────────────
+const MEDICAL_CONDITIONS = [
+  { key: 'heartworm', label: 'Arliquia (Dirofilariasis)', emoji: '🦟' },
+  { key: 'distemper', label: 'Moquillo (Distemper)', emoji: '🤧' },
+  { key: 'parvovirus', label: 'Parvovirus', emoji: '🦠' },
+];
+
 const emptyPet = () => ({
   id: uid(), name: '', species: 'dog', breed: '',
   birthdate: '', color: PET_COLORS[0], notes: '',
+  adopted: false,
+  adoptionDate: '',
+  estimatedBirthdate: '',
+  medicalHistory: { heartworm: false, distemper: false, parvovirus: false },
 });
 
 const emptyEvent = (type = 'food', petId = '') => ({
@@ -103,8 +113,16 @@ const eventLabel = (ev) => {
 function PetForm({ data, onChange }) {
   if (!data) return null;
 
+  const toggleMedical = (key) => {
+    onChange({
+      ...data,
+      medicalHistory: { ...(data.medicalHistory || {}), [key]: !data.medicalHistory?.[key] },
+    });
+  };
+
   return (
     <>
+      {/* ── Nombre ── */}
       <div className="form-group">
         <label className="form-label">Nombre *</label>
         <input
@@ -115,6 +133,8 @@ function PetForm({ data, onChange }) {
           autoFocus
         />
       </div>
+
+      {/* ── Especie / Raza ── */}
       <div className="form-row">
         <div className="form-group">
           <label className="form-label">Especie</label>
@@ -136,15 +156,101 @@ function PetForm({ data, onChange }) {
           />
         </div>
       </div>
+
+      {/* ── ¿Adoptado? ── */}
       <div className="form-group">
-        <label className="form-label">Fecha de nacimiento</label>
-        <input
-          className="form-input"
-          type="date"
-          value={data.birthdate}
-          onChange={e => onChange({ ...data, birthdate: e.target.value })}
-        />
+        <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', userSelect: 'none' }}>
+          <div
+            onClick={() => onChange({ ...data, adopted: !data.adopted })}
+            style={{
+              width: 44, height: 24, borderRadius: 999,
+              background: data.adopted ? 'var(--pets-500)' : 'var(--border)',
+              position: 'relative', transition: 'background 0.25s',
+              cursor: 'pointer', flexShrink: 0,
+            }}
+          >
+            <div style={{
+              position: 'absolute', top: 3, left: data.adopted ? 22 : 3,
+              width: 18, height: 18, borderRadius: '50%',
+              background: '#fff', transition: 'left 0.25s',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+            }} />
+          </div>
+          <span>🏠 ¿Es adoptado/a?</span>
+        </label>
       </div>
+
+      {/* ── Fechas según si es adoptado ── */}
+      {data.adopted ? (
+        <div className="form-row">
+          <div className="form-group">
+            <label className="form-label">📅 Fecha de adopción</label>
+            <input
+              className="form-input"
+              type="date"
+              value={data.adoptionDate || ''}
+              onChange={e => onChange({ ...data, adoptionDate: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">🎂 Cumpleaños estimado</label>
+            <input
+              className="form-input"
+              type="date"
+              value={data.estimatedBirthdate || ''}
+              onChange={e => onChange({ ...data, estimatedBirthdate: e.target.value })}
+            />
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.3rem', display: 'block' }}>
+              Fecha aproximada si no se conoce la exacta
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="form-group">
+          <label className="form-label">Fecha de nacimiento</label>
+          <input
+            className="form-input"
+            type="date"
+            value={data.birthdate}
+            onChange={e => onChange({ ...data, birthdate: e.target.value })}
+          />
+        </div>
+      )}
+
+      {/* ── Antecedentes médicos ── */}
+      <div className="form-group">
+        <label className="form-label" style={{ marginBottom: '0.5rem' }}>🏥 Antecedentes médicos</label>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          {MEDICAL_CONDITIONS.map(({ key, label, emoji }) => (
+            <label
+              key={key}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '0.65rem',
+                cursor: 'pointer', padding: '0.55rem 0.75rem',
+                borderRadius: 'var(--radius-sm)',
+                background: data.medicalHistory?.[key] ? 'hsla(4,75%,52%,0.08)' : 'var(--surface-2)',
+                border: `1.5px solid ${data.medicalHistory?.[key] ? 'hsla(4,75%,52%,0.35)' : 'var(--border)'}`,
+                transition: 'all 0.18s',
+                userSelect: 'none',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={!!data.medicalHistory?.[key]}
+                onChange={() => toggleMedical(key)}
+                style={{ accentColor: 'var(--danger)', width: 16, height: 16, cursor: 'pointer' }}
+              />
+              <span style={{ fontSize: '1rem' }}>{emoji}</span>
+              <span style={{
+                fontSize: '0.875rem', fontWeight: 500,
+                color: data.medicalHistory?.[key] ? 'var(--danger)' : 'var(--text-primary)',
+              }}>{label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Color ── */}
       <div className="form-group">
         <label className="form-label">Color de acento</label>
         <div className="color-chips">
@@ -160,6 +266,8 @@ function PetForm({ data, onChange }) {
           ))}
         </div>
       </div>
+
+      {/* ── Notas ── */}
       <div className="form-group">
         <label className="form-label">Notas</label>
         <textarea
@@ -373,13 +481,18 @@ export default function PetsTracker() {
   const calEvents = petEvents.map(e => ({ date: e.date, type: e.type }));
 
   // ── Pet CRUD ─────────────────────────────────────────────────
-  const openNewPet = () => { setPetDialogData(emptyPet()); setPetDialogOpen(true); };
+  const MAX_PETS = 4;
+  const atLimit = pets.length >= MAX_PETS;
+  const openNewPet = () => { if (atLimit) return; setPetDialogData(emptyPet()); setPetDialogOpen(true); };
   const openEditPet = (pet) => { setPetDialogData({ ...pet }); setPetDialogOpen(true); };
   const closePetDialog = () => { setPetDialogOpen(false); setPetDialogData(null); };
 
   const savePet = () => {
     const d = petDialogData;
     if (!d?.name?.trim()) return;
+    // Block adding a new pet beyond the limit (editing existing is fine)
+    const isNew = !pets.some(p => p.id === d.id);
+    if (isNew && atLimit) return;
     setPets(prev => {
       const idx = prev.findIndex(p => p.id === d.id);
       if (idx >= 0) { const n = [...prev]; n[idx] = d; return n; }
@@ -463,8 +576,22 @@ export default function PetsTracker() {
           </h1>
           <p className="section-subtitle">Seguimiento de salud, alimentación y cuidado de tu mascota</p>
         </div>
-        <button className="btn btn-primary-pets" onClick={openNewPet} id="btn-add-pet">
+        <button
+          className="btn btn-primary-pets"
+          onClick={openNewPet}
+          id="btn-add-pet"
+          disabled={atLimit}
+          title={atLimit ? 'Límite de 4 mascotas alcanzado' : undefined}
+          style={atLimit ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+        >
           <PlusCircle size={16} /> Nueva Mascota
+          {atLimit && (
+            <span style={{
+              marginLeft: '0.4rem', fontSize: '0.7rem', fontWeight: 700,
+              background: 'hsla(0,0%,100%,0.25)', borderRadius: 999,
+              padding: '0.05rem 0.4rem',
+            }}>4/4</span>
+          )}
         </button>
       </div>
 
@@ -486,8 +613,9 @@ export default function PetsTracker() {
           <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
           <span style={{
             fontSize: '0.72rem',
-            color: 'var(--text-muted)',
-          }}>{pets.length} mascota{pets.length !== 1 ? 's' : ''}</span>
+            color: atLimit ? 'var(--danger)' : 'var(--text-muted)',
+            fontWeight: atLimit ? 700 : 400,
+          }}>{pets.length}/{MAX_PETS} mascota{pets.length !== 1 ? 's' : ''}{atLimit ? ' · límite alcanzado' : ''}</span>
         </div>
       )}
       {pets.length === 0 ? (
@@ -531,26 +659,58 @@ export default function PetsTracker() {
                     </button>
                   </div>
                 </div>
-                <div className="pet-name">{pet.name}</div>
+                <div className="pet-name" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  {pet.name}
+                  {pet.adopted && (
+                    <span style={{
+                      fontSize: '0.65rem', fontWeight: 700, padding: '0.1rem 0.4rem',
+                      borderRadius: 999, background: 'hsla(270,60%,55%,0.15)',
+                      color: 'hsl(270,60%,55%)', border: '1px solid hsla(270,60%,55%,0.3)',
+                    }}>🏠 Adoptado</span>
+                  )}
+                </div>
                 <div className="pet-meta">{sp.label}{pet.breed && ` · ${pet.breed}`}</div>
-                {pet.birthdate && (
-                  <div className="pet-meta">
-                    {formatDate(pet.birthdate)}
-                    {calcAge(pet.birthdate) && (
-                      <span style={{
-                        marginLeft: '0.4rem',
-                        background: 'hsla(38,95%,50%,0.12)',
-                        color: 'var(--pets-500)',
-                        padding: '0.1rem 0.45rem',
-                        borderRadius: '999px',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                      }}>
-                        {calcAge(pet.birthdate)}
-                      </span>
-                    )}
-                  </div>
-                )}
+                {/* Fecha efectiva a mostrar */}
+                {(() => {
+                  const displayDate = pet.adopted ? (pet.estimatedBirthdate || pet.adoptionDate) : pet.birthdate;
+                  const isEstimated = pet.adopted && pet.estimatedBirthdate;
+                  const isAdoptionOnly = pet.adopted && !pet.estimatedBirthdate && pet.adoptionDate;
+                  return displayDate ? (
+                    <div className="pet-meta">
+                      {isAdoptionOnly ? '📅 Adoptado: ' : isEstimated ? '🎂 Est: ' : ''}
+                      {formatDate(displayDate)}
+                      {calcAge(displayDate) && (
+                        <span style={{
+                          marginLeft: '0.4rem',
+                          background: isEstimated ? 'hsla(270,60%,55%,0.12)' : 'hsla(38,95%,50%,0.12)',
+                          color: isEstimated ? 'hsl(270,60%,55%)' : 'var(--pets-500)',
+                          padding: '0.1rem 0.45rem',
+                          borderRadius: '999px',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                        }}>
+                          {calcAge(displayDate)}{isEstimated ? ' ~' : ''}
+                        </span>
+                      )}
+                    </div>
+                  ) : null;
+                })()}
+                {/* Antecedentes médicos en card */}
+                {(() => {
+                  const active = MEDICAL_CONDITIONS.filter(c => pet.medicalHistory?.[c.key]);
+                  if (!active.length) return null;
+                  return (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem', marginTop: '0.3rem' }}>
+                      {active.map(c => (
+                        <span key={c.key} style={{
+                          fontSize: '0.65rem', padding: '0.1rem 0.4rem', borderRadius: 999,
+                          background: 'hsla(4,75%,52%,0.10)', color: 'var(--danger)',
+                          border: '1px solid hsla(4,75%,52%,0.25)', fontWeight: 600,
+                        }}>{c.emoji} {c.label.split(' ')[0]}</span>
+                      ))}
+                    </div>
+                  );
+                })()}
                 {(() => {
                   const dose = nextDoseForPet(pet.id, events);
                   if (!dose) return null;
