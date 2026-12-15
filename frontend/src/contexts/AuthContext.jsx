@@ -59,6 +59,41 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const signInWithGoogle = async ({ id, name, email, avatar, plan }) => {
+    setLoading(true);
+    try {
+      if (!email) {
+        return { error: 'No se pudo obtener el correo de Google' };
+      }
+
+      let existing = null;
+      try {
+        existing = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      } catch {
+        existing = null;
+      }
+
+      const resolvedPlan = plan || (existing?.email === email ? existing.plan : 'free') || 'free';
+      const googleUser = {
+        id: id || (existing?.email === email ? existing.id : Date.now().toString(36)),
+        name: name || email.split('@')[0],
+        email,
+        avatar: avatar || null,
+        provider: 'google',
+        plan: resolvedPlan,
+        createdAt: existing?.email === email && existing.createdAt
+          ? existing.createdAt
+          : new Date().toISOString(),
+      };
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(googleUser));
+      setUser(googleUser);
+      return { error: null };
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const upgradePlan = (plan) => {
     const updated = { ...user, plan };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
@@ -66,7 +101,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut, upgradePlan }}>
+    <AuthContext.Provider value={{ user, loading, signIn, signUp, signInWithGoogle, signOut, upgradePlan }}>
       {children}
     </AuthContext.Provider>
   );

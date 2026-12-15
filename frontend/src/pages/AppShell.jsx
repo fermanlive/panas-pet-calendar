@@ -11,6 +11,7 @@ export default function AppShell() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const handleSignOut = () => {
     signOut();
@@ -46,8 +47,19 @@ export default function AppShell() {
                 border: '2px solid var(--pets-400)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: '0.8rem', fontWeight: 700, color: 'var(--pets-500)',
+                overflow: 'hidden',
               }}>
-                {user?.name?.[0]?.toUpperCase() || '?'}
+                {user?.avatar && !avatarFailed ? (
+                  <img
+                    src={user.avatar}
+                    alt={user?.name || 'Perfil'}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  user?.name?.[0]?.toUpperCase() || '?'
+                )}
               </div>
               <span className="text-sm font-semibold" style={{ maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user?.name || user?.email}
