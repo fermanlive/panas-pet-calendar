@@ -1,8 +1,16 @@
-# 🐾🚗 PetCar Tracker
+# 🐾 Panas — Calendario para tu Mascota
 
-A modern, premium web application for tracking your **pets' health & nutrition** and your **vehicles' maintenance & expenses** — all in one beautiful interface.
+Aplicación web progresiva (**PWA**) full-stack para el seguimiento de salud, vacunas, alimentación y recordatorios preventivos de tus mascotas.
 
-> Built with React + Vite, fully frontend-powered with localStorage persistence.
+## 🌐 Entornos de Producción
+
+| Componente | Plataforma | URL |
+|---|---|---|
+| **Frontend (PWA)** | Cloudflare Pages | `https://panas-pet-calendar.pages.dev` |
+| **Backend (REST API)** | Google Cloud Run (`us-central1`) | `https://panas-pet-calendar-api-836752294343.us-central1.run.app` |
+| **Base de Datos** | Neon Serverless PostgreSQL | Proyecto `panas-pet-calendar` (`panas_pet_calendar`) |
+
+> Metodología de ramas: **OneFlow** sobre `master`.
 
 ---
 

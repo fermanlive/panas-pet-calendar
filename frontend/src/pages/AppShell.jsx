@@ -142,7 +142,7 @@ export default function AppShell() {
         borderTop: '1px solid var(--glass-border)',
         color: 'var(--text-muted)', fontSize: '0.78rem',
       }}>
-        Panas · Calendario para tu Mascota · Todos los datos se guardan en tu navegador
+        Panas · Calendario para tu Mascota · Sincronizado en la nube con soporte offline PWA
       </footer>
     </div>
   );

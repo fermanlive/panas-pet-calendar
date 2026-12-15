@@ -26,7 +26,7 @@ export default function RegisterPage() {
     if (form.password !== form.confirm) { setError('Las contraseñas no coinciden'); return; }
     if (form.password.length < 6) { setError('La contraseña debe tener al menos 6 caracteres'); return; }
     if (!terms) { setError('Debes aceptar los términos y condiciones'); return; }
-    const { error: err } = await signUp(form);
+    const { error: err } = await signUp({ ...form, plan: initialPlan });
     if (err) { setError(err); return; }
     navigate('/app');
   };
