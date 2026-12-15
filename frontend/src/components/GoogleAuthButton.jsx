@@ -4,7 +4,6 @@ import Dialog from './Dialog';
 import { useAuth } from '../contexts/AuthContext';
 
 const GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
-const GOOGLE_USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 
 let gsiLoadPromise = null;
 
@@ -74,8 +73,8 @@ export default function GoogleAuthButton({
 
   const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
 
-  const completeSignIn = async (profile) => {
-    const { error } = await signInWithGoogle({ ...profile, plan });
+  const completeSignIn = async (payload) => {
+    const { error } = await signInWithGoogle({ ...payload, plan });
     if (error) {
       onError?.(error);
       return;
@@ -109,21 +108,9 @@ export default function GoogleAuthButton({
             return;
           }
           try {
-            const res = await fetch(GOOGLE_USERINFO_URL, {
-              headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
-            });
-            if (!res.ok) {
-              throw new Error('Error al consultar el perfil de Google.');
-            }
-            const profile = await res.json();
-            await completeSignIn({
-              id: profile.sub,
-              name: profile.name,
-              email: profile.email,
-              avatar: profile.picture,
-            });
+            await completeSignIn({ accessToken: tokenResponse.access_token });
           } catch (err) {
-            onError?.(err.message || 'No se pudo obtener tu perfil de Google.');
+            onError?.(err.message || 'No se pudo autenticar tu cuenta de Google.');
           } finally {
             setGoogleLoading(false);
           }
@@ -149,10 +136,12 @@ export default function GoogleAuthButton({
     e.preventDefault();
     setDemoOpen(false);
     await completeSignIn({
-      id: `google-demo-${Date.now().toString(36)}`,
-      name: demoForm.name.trim(),
-      email: demoForm.email.trim(),
-      avatar: null,
+      demoProfile: {
+        id: `google-demo-${Date.now().toString(36)}`,
+        name: demoForm.name.trim(),
+        email: demoForm.email.trim(),
+        avatar: null,
+      },
     });
   };
 

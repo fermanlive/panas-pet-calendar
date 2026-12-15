@@ -1,103 +1,137 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
+import { apiFetch, getAuthToken, setAuthToken } from '../lib/api';
 
 const AuthContext = createContext(null);
 
 const STORAGE_KEY = 'panas_auth_user';
 
+function persistSession(user, token) {
+  try {
+    if (user) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted modes.
+  }
+  if (token !== undefined) {
+    setAuthToken(token);
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY));
+    } catch {
+      return null;
+    }
   });
   const [loading, setLoading] = useState(false);
 
-  const signUp = async ({ name, email, password }) => {
-    setLoading(true);
-    await new Promise(r => setTimeout(r, 800)); // simula latencia
-    const newUser = {
-      id: Date.now().toString(36),
-      name,
-      email,
-      plan: 'free',
-      createdAt: new Date().toISOString(),
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
-    setUser(newUser);
-    setLoading(false);
-    return { error: null };
-  };
-
-  const signIn = async ({ email, password }) => {
-    setLoading(true);
-    await new Promise(r => setTimeout(r, 800));
-    // Mock: cualquier email/pass válido entra
-    if (!email || !password) {
-      setLoading(false);
-      return { error: 'Email y contraseña requeridos' };
+  // Refresh user profile from Cloud Run API when online and a token is stored
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      return;
     }
-    const existing = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (existing && existing.email === email) {
-      setUser(existing);
-      setLoading(false);
-      return { error: null };
-    }
-    // Si no existe, crear sesión de prueba
-    const mockUser = {
-      id: Date.now().toString(36),
-      name: email.split('@')[0],
-      email,
-      plan: 'free',
-      createdAt: new Date().toISOString(),
+
+    let cancelled = false;
+    apiFetch('/api/auth/me')
+      .then((res) => {
+        if (!cancelled && res?.data?.user) {
+          setUser(res.data.user);
+          persistSession(res.data.user);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled && (err.status === 401 || err.status === 403)) {
+          persistSession(null, null);
+          setUser(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(mockUser));
-    setUser(mockUser);
-    setLoading(false);
-    return { error: null };
-  };
+  }, []);
 
-  const signOut = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setUser(null);
-  };
-
-  const signInWithGoogle = async ({ id, name, email, avatar, plan }) => {
+  const signUp = async ({ name, email, password, plan = 'free' }) => {
     setLoading(true);
     try {
-      if (!email) {
-        return { error: 'No se pudo obtener el correo de Google' };
-      }
-
-      let existing = null;
-      try {
-        existing = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      } catch {
-        existing = null;
-      }
-
-      const resolvedPlan = plan || (existing?.email === email ? existing.plan : 'free') || 'free';
-      const googleUser = {
-        id: id || (existing?.email === email ? existing.id : Date.now().toString(36)),
-        name: name || email.split('@')[0],
-        email,
-        avatar: avatar || null,
-        provider: 'google',
-        plan: resolvedPlan,
-        createdAt: existing?.email === email && existing.createdAt
-          ? existing.createdAt
-          : new Date().toISOString(),
-      };
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(googleUser));
-      setUser(googleUser);
+      const res = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        body: { name, email, password, plan },
+      });
+      const { user: nextUser, token } = res.data;
+      persistSession(nextUser, token);
+      setUser(nextUser);
       return { error: null };
+    } catch (err) {
+      return { error: err.message || 'No se pudo crear la cuenta' };
     } finally {
       setLoading(false);
     }
   };
 
-  const upgradePlan = (plan) => {
-    const updated = { ...user, plan };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    setUser(updated);
+  const signIn = async ({ email, password }) => {
+    setLoading(true);
+    try {
+      if (!email || !password) {
+        return { error: 'Email y contraseña requeridos' };
+      }
+      const res = await apiFetch('/api/auth/login', {
+        method: 'POST',
+        body: { email, password },
+      });
+      const { user: nextUser, token } = res.data;
+      persistSession(nextUser, token);
+      setUser(nextUser);
+      return { error: null };
+    } catch (err) {
+      return { error: err.message || 'No se pudo iniciar sesión' };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signInWithGoogle = async ({ accessToken, demoProfile, plan }) => {
+    setLoading(true);
+    try {
+      const res = await apiFetch('/api/auth/google', {
+        method: 'POST',
+        body: {
+          ...(accessToken ? { access_token: accessToken } : {}),
+          ...(demoProfile ? { demo_profile: demoProfile } : {}),
+          ...(plan ? { plan } : {}),
+        },
+      });
+      const { user: nextUser, token } = res.data;
+      persistSession(nextUser, token);
+      setUser(nextUser);
+      return { error: null };
+    } catch (err) {
+      return { error: err.message || 'No se pudo completar el acceso con Google' };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signOut = () => {
+    persistSession(null, null);
+    setUser(null);
+  };
+
+  const upgradePlan = async (plan) => {
+    const res = await apiFetch('/api/auth/upgrade-plan', {
+      method: 'POST',
+      body: { plan },
+    });
+    const nextUser = res?.data?.user || { ...user, plan };
+    persistSession(nextUser);
+    setUser(nextUser);
+    return nextUser;
   };
 
   return (

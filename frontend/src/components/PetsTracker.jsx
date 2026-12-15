@@ -1,19 +1,89 @@
 import { useState, useEffect } from 'react';
 import {
   PlusCircle, Edit2, Trash2,
-  Heart, Pill, Bug,
+  Pill, Bug,
   Apple, Thermometer, Syringe, X, PawPrint
 } from 'lucide-react';
 import Dialog from './Dialog';
 import CustomCalendar from './CustomCalendar';
+import { useAuth } from '../contexts/AuthContext';
+import { apiFetch, getAuthToken } from '../lib/api';
 
-// ── localStorage helpers ──────────────────────────────────────
-const LS_PETS = 'petcar_pets';
-const LS_EVENTS = 'petcar_pet_events';
+// ── localStorage helpers (offline PWA cache) ──────────────────
+const petsKey = (userId) => `petcar_pets_${userId || 'anon'}`;
+const eventsKey = (userId) => `petcar_pet_events_${userId || 'anon'}`;
 const load = (key, def) => { try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; } };
-const save = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+const save = (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* ignore */ } };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 const today = () => new Date().toISOString().slice(0, 10);
+
+function mapBackendPet(row) {
+  return {
+    id: row.id,
+    name: row.name || '',
+    species: row.species || 'dog',
+    breed: row.breed || '',
+    birthdate: row.birthdate ? String(row.birthdate).slice(0, 10) : '',
+    color: row.color || '#f59e0b',
+    notes: row.notes || '',
+  };
+}
+
+function mapBackendEvent(row, fallbackPetId) {
+  const p = row.payload || {};
+  const dateStr = row.event_date ? String(row.event_date).slice(0, 10) : today();
+  return {
+    id: row.id,
+    petId: row.pet_id || fallbackPetId || '',
+    type: row.type || 'food',
+    date: dateStr,
+    foodBrand: p.foodBrand ?? p.brand ?? '',
+    foodType: p.foodType ?? p.food_type ?? 'Croquetas',
+    foodWeight: p.foodWeight ?? (p.weight_kg ? `${p.weight_kg}kg` : ''),
+    foodPrice: p.foodPrice ?? p.price_cop ?? '',
+    product: p.product ?? p.product_name ?? p.vaccine_name ?? '',
+    nextDoseDate: p.nextDoseDate ?? p.next_dose_date ?? p.next_booster_date ?? '',
+    illnessSubtype: p.illnessSubtype ?? 'Otro',
+    illnessNotes: p.illnessNotes ?? row.notes ?? '',
+    treatmentName: p.treatmentName ?? p.treatment_name ?? p.vaccine_name ?? '',
+    treatmentStart: p.treatmentStart ?? p.start_date ?? dateStr,
+    treatmentEnd: p.treatmentEnd ?? p.end_date ?? '',
+    treatmentNotes: p.treatmentNotes ?? p.instructions ?? row.notes ?? '',
+  };
+}
+
+function toBackendEventPayload(ev) {
+  return {
+    pet_id: ev.petId,
+    type: ev.type,
+    event_date: ev.date,
+    notes: ev.illnessNotes || ev.treatmentNotes || undefined,
+    payload: {
+      foodBrand: ev.foodBrand,
+      brand: ev.foodBrand,
+      foodType: ev.foodType,
+      food_type: ev.foodType,
+      foodWeight: ev.foodWeight,
+      foodPrice: ev.foodPrice,
+      product: ev.product,
+      product_name: ev.product,
+      vaccine_name: ev.type === 'vaccine' ? ev.product || ev.treatmentName : undefined,
+      nextDoseDate: ev.nextDoseDate,
+      next_dose_date: ev.nextDoseDate || undefined,
+      next_booster_date: ev.type === 'vaccine' ? ev.nextDoseDate || undefined : undefined,
+      illnessSubtype: ev.illnessSubtype,
+      illnessNotes: ev.illnessNotes,
+      treatmentName: ev.treatmentName,
+      treatment_name: ev.treatmentName,
+      treatmentStart: ev.treatmentStart,
+      start_date: ev.treatmentStart,
+      treatmentEnd: ev.treatmentEnd,
+      end_date: ev.treatmentEnd,
+      treatmentNotes: ev.treatmentNotes,
+      instructions: ev.treatmentNotes,
+    },
+  };
+}
 
 // ── Constants ─────────────────────────────────────────────────
 const SPECIES = [
@@ -31,6 +101,7 @@ const PET_COLORS = [
 
 const EVENT_TYPES = {
   food: { label: 'Comida', dotClass: 'dot-food', iconClass: 'event-icon-food', icon: <Apple size={14} /> },
+  vaccine: { label: 'Vacuna', dotClass: 'dot-treatment', iconClass: 'event-icon-treatment', icon: <Syringe size={14} /> },
   tick: { label: 'Anti-garrapatas', dotClass: 'dot-tick', iconClass: 'event-icon-tick', icon: <Bug size={14} /> },
   dewormer: { label: 'Desparasitante', dotClass: 'dot-dewormer', iconClass: 'event-icon-dewormer', icon: <Pill size={14} /> },
   illness: { label: 'Enfermedad', dotClass: 'dot-illness', iconClass: 'event-icon-illness', icon: <Thermometer size={14} /> },
@@ -42,12 +113,12 @@ const FOOD_TYPES = ['Croquetas', 'Comida húmeda', 'BARF/Natural', 'Snacks', 'Ot
 
 // ── Empty factories ───────────────────────────────────────────
 const emptyPet = () => ({
-  id: uid(), name: '', species: 'dog', breed: '',
+  id: null, name: '', species: 'dog', breed: '',
   birthdate: '', color: PET_COLORS[0], notes: '',
 });
 
 const emptyEvent = (type = 'food', petId = '') => ({
-  id: uid(), petId, type, date: today(),
+  id: null, petId, type, date: today(),
   foodBrand: '', foodType: 'Croquetas', foodWeight: '', foodPrice: '',
   product: '', nextDoseDate: '',
   illnessSubtype: 'Diarrea', illnessNotes: '',
@@ -89,6 +160,7 @@ const nextDoseForPet = (petId, allEvents, withinDays = 20) => {
 const eventLabel = (ev) => {
   switch (ev.type) {
     case 'food': return `${ev.foodBrand || 'Comida'} — ${ev.foodType}${ev.foodWeight ? ` · ${ev.foodWeight}` : ''}${ev.foodPrice ? ` · $${ev.foodPrice}` : ''}`;
+    case 'vaccine': return `Vacuna${ev.product ? `: ${ev.product}` : ''}`;
     case 'tick': return `Anti-garrapatas${ev.product ? `: ${ev.product}` : ''}`;
     case 'dewormer': return `Desparasitante${ev.product ? `: ${ev.product}` : ''}`;
     case 'illness': return `${ev.illnessSubtype}${ev.illnessNotes ? ` — ${ev.illnessNotes}` : ''}`;
@@ -254,7 +326,7 @@ function EventForm({ data, onChange }) {
         </>
       )}
 
-      {(data.type === 'tick' || data.type === 'dewormer') && (
+      {(data.type === 'tick' || data.type === 'dewormer' || data.type === 'vaccine') && (
         <div className="form-row">
           <div className="form-group">
             <label className="form-label">Producto</label>
@@ -351,8 +423,12 @@ function EventForm({ data, onChange }) {
 // Main PetsTracker component
 // ================================================================
 export default function PetsTracker() {
-  const [pets, setPets] = useState(() => load(LS_PETS, []));
-  const [events, setEvents] = useState(() => load(LS_EVENTS, []));
+  const { user } = useAuth();
+  const lsPetsKey = petsKey(user?.id);
+  const lsEventsKey = eventsKey(user?.id);
+
+  const [pets, setPets] = useState(() => load(lsPetsKey, []));
+  const [events, setEvents] = useState(() => load(lsEventsKey, []));
 
   const [activePetId, setActivePetId] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
@@ -364,9 +440,45 @@ export default function PetsTracker() {
   const [dayDialog, setDayDialog] = useState({ open: false, date: '', events: [] });
   const [deleteConfirm, setDeleteConfirm] = useState({ open: false, petId: null });
   const [histFilter, setHistFilter] = useState({ month: '', type: 'all' });
+  const [syncError, setSyncError] = useState('');
 
-  useEffect(() => save(LS_PETS, pets), [pets]);
-  useEffect(() => save(LS_EVENTS, events), [events]);
+  useEffect(() => save(lsPetsKey, pets), [lsPetsKey, pets]);
+  useEffect(() => save(lsEventsKey, events), [lsEventsKey, events]);
+
+  // Hydrate pets & events from Cloud Run API when authenticated and online
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      return;
+    }
+
+    let cancelled = false;
+    apiFetch('/api/pets')
+      .then((res) => {
+        if (cancelled) return;
+        const rows = res?.data?.pets || [];
+        const loadedPets = rows.map(mapBackendPet);
+        const loadedEvents = rows.flatMap((row) =>
+          (row.events || []).map((ev) => mapBackendEvent(ev, row.id))
+        );
+        setPets(loadedPets);
+        setEvents(loadedEvents);
+        setActivePetId((prev) =>
+          prev && loadedPets.some((p) => p.id === prev)
+            ? prev
+            : loadedPets[0]?.id || null
+        );
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setSyncError(err.message || 'No se pudo sincronizar con el servidor');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const activePet = pets.find(p => p.id === activePetId);
   const petEvents = events.filter(e => e.petId === activePetId);
@@ -377,19 +489,65 @@ export default function PetsTracker() {
   const openEditPet = (pet) => { setPetDialogData({ ...pet }); setPetDialogOpen(true); };
   const closePetDialog = () => { setPetDialogOpen(false); setPetDialogData(null); };
 
-  const savePet = () => {
+  const savePet = async () => {
     const d = petDialogData;
     if (!d?.name?.trim()) return;
-    setPets(prev => {
-      const idx = prev.findIndex(p => p.id === d.id);
-      if (idx >= 0) { const n = [...prev]; n[idx] = d; return n; }
-      return [...prev, d];
-    });
-    setActivePetId(d.id);
+    setSyncError('');
+
+    const isExisting = Boolean(d.id) && pets.some(p => p.id === d.id);
+    const token = getAuthToken();
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+
+    if (token && isOnline) {
+      try {
+        const body = {
+          name: d.name.trim(),
+          species: d.species,
+          breed: d.breed,
+          birthdate: d.birthdate,
+          color: d.color,
+          notes: d.notes,
+        };
+        if (isExisting) {
+          const res = await apiFetch(`/api/pets/${d.id}`, { method: 'PUT', body });
+          const saved = mapBackendPet(res.data.pet);
+          setPets(prev => prev.map(p => (p.id === saved.id ? saved : p)));
+          setActivePetId(saved.id);
+        } else {
+          const res = await apiFetch('/api/pets', { method: 'POST', body });
+          const saved = mapBackendPet(res.data.pet);
+          setPets(prev => [...prev, saved]);
+          setActivePetId(saved.id);
+        }
+        closePetDialog();
+        return;
+      } catch (err) {
+        setSyncError(err.message || 'Error al guardar mascota');
+        return;
+      }
+    }
+
+    const fallbackPet = { ...d, id: d.id || uid() };
+    setPets(prev => (isExisting ? prev.map(p => (p.id === fallbackPet.id ? fallbackPet : p)) : [...prev, fallbackPet]));
+    setActivePetId(fallbackPet.id);
     closePetDialog();
   };
 
-  const deletePet = (id) => {
+  const deletePet = async (id) => {
+    setSyncError('');
+    const token = getAuthToken();
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+
+    if (token && isOnline) {
+      try {
+        await apiFetch(`/api/pets/${id}`, { method: 'DELETE' });
+      } catch (err) {
+        setSyncError(err.message || 'Error al eliminar mascota');
+        setDeleteConfirm({ open: false, petId: null });
+        return;
+      }
+    }
+
     setPets(prev => prev.filter(p => p.id !== id));
     setEvents(prev => prev.filter(e => e.petId !== id));
     if (activePetId === id) setActivePetId(null);
@@ -403,18 +561,55 @@ export default function PetsTracker() {
   };
   const closeEventDialog = () => { setEventDialogOpen(false); setEventDialogData(null); };
 
-  const saveEvent = () => {
+  const saveEvent = async () => {
     const d = eventDialogData;
     if (!d?.date) return;
-    setEvents(prev => {
-      const idx = prev.findIndex(e => e.id === d.id);
-      if (idx >= 0) { const n = [...prev]; n[idx] = d; return n; }
-      return [...prev, d];
-    });
+    setSyncError('');
+
+    const isExisting = Boolean(d.id) && events.some(e => e.id === d.id);
+    const token = getAuthToken();
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+
+    if (token && isOnline) {
+      try {
+        const body = toBackendEventPayload(d);
+        if (isExisting) {
+          const res = await apiFetch(`/api/events/${d.id}`, { method: 'PUT', body });
+          const saved = mapBackendEvent(res.data.event, d.petId);
+          setEvents(prev => prev.map(e => (e.id === saved.id ? saved : e)));
+        } else {
+          const res = await apiFetch('/api/events', { method: 'POST', body });
+          const saved = mapBackendEvent(res.data.event, d.petId);
+          setEvents(prev => [...prev, saved]);
+        }
+        closeEventDialog();
+        return;
+      } catch (err) {
+        setSyncError(err.message || 'Error al guardar evento');
+        return;
+      }
+    }
+
+    const fallbackEv = { ...d, id: d.id || uid() };
+    setEvents(prev => (isExisting ? prev.map(e => (e.id === fallbackEv.id ? fallbackEv : e)) : [...prev, fallbackEv]));
     closeEventDialog();
   };
 
-  const deleteEvent = (id) => setEvents(prev => prev.filter(e => e.id !== id));
+  const deleteEvent = async (id) => {
+    setSyncError('');
+    const token = getAuthToken();
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+
+    if (token && isOnline) {
+      try {
+        await apiFetch(`/api/events/${id}`, { method: 'DELETE' });
+      } catch (err) {
+        setSyncError(err.message || 'Error al eliminar evento');
+        return;
+      }
+    }
+    setEvents(prev => prev.filter(e => e.id !== id));
+  };
 
   // ── History ───────────────────────────────────────────────────
   const historyEvents = events.filter(e => {
@@ -438,6 +633,15 @@ export default function PetsTracker() {
   // ── Render ────────────────────────────────────────────────────
   return (
     <div>
+      {syncError && (
+        <div className="alert-banner alert-banner-danger" style={{ justifyContent: 'space-between' }}>
+          <span>{syncError}</span>
+          <button type="button" className="btn-icon" onClick={() => setSyncError('')} aria-label="Cerrar error">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {/* Dose alerts */}
       {alerts.map(({ pet, ev, diff }) => (
         <div
