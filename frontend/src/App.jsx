@@ -5,6 +5,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import PricingPage from './pages/PricingPage';
 import AppShell from './pages/AppShell';
+import PwaStatusBanner from './components/PwaStatusBanner';
 import './index.css';
 
 function ProtectedRoute({ children }) {
@@ -15,17 +16,20 @@ function ProtectedRoute({ children }) {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/"         element={<LandingPage />} />
-      <Route path="/precios"  element={<PricingPage />} />
-      <Route path="/login"    element={<LoginPage />} />
-      <Route path="/registro" element={<RegisterPage />} />
-      <Route path="/app/*"    element={
-        <ProtectedRoute>
-          <AppShell />
-        </ProtectedRoute>
-      } />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <Routes>
+        <Route path="/"         element={<LandingPage />} />
+        <Route path="/precios"  element={<PricingPage />} />
+        <Route path="/login"    element={<LoginPage />} />
+        <Route path="/registro" element={<RegisterPage />} />
+        <Route path="/app/*"    element={
+          <ProtectedRoute>
+            <AppShell />
+          </ProtectedRoute>
+        } />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <PwaStatusBanner />
+    </>
   );
 }
