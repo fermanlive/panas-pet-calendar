@@ -5,6 +5,7 @@ const env = require('../config/env');
 const { pool, isDbConnected, memoryStore } = require('../config/db');
 const { successResponse, errorResponse } = require('../utils/responseHelper');
 
+const GOOGLE_TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo';
 const GOOGLE_USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 
 function generateToken(user) {
@@ -128,6 +129,19 @@ async function googleLogin(req, res, next) {
     let avatarUrl = null;
 
     if (access_token) {
+      const configuredClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+      if (configuredClientId) {
+        const tokenInfoRes = await fetch(
+          `${GOOGLE_TOKENINFO_URL}?access_token=${encodeURIComponent(access_token)}`
+        );
+        const tokenInfo = await tokenInfoRes.json().catch(() => null);
+        const audienceMatches =
+          tokenInfo && (tokenInfo.aud === configuredClientId || tokenInfo.azp === configuredClientId);
+        if (!tokenInfoRes.ok || !audienceMatches) {
+          return errorResponse(res, 'Token de Google no autorizado para esta aplicación', 401);
+        }
+      }
+
       const gRes = await fetch(GOOGLE_USERINFO_URL, {
         headers: { Authorization: `Bearer ${access_token}` },
       });
@@ -135,8 +149,8 @@ async function googleLogin(req, res, next) {
         return errorResponse(res, 'Token de Google inválido o expirado', 401);
       }
       const profile = await gRes.json();
-      if (!profile.email) {
-        return errorResponse(res, 'No se pudo obtener el correo desde Google', 400);
+      if (!profile.email || profile.email_verified === false) {
+        return errorResponse(res, 'La cuenta de Google no tiene un correo verificado', 400);
       }
       googleId = profile.sub || null;
       name = profile.name || profile.email.split('@')[0];

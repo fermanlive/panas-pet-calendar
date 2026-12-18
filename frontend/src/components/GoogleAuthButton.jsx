@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import Dialog from './Dialog';
 import { useAuth } from '../contexts/AuthContext';
@@ -73,6 +73,12 @@ export default function GoogleAuthButton({
 
   const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
 
+  // Preload Google Identity Services script so requestAccessToken runs inside the click gesture
+  useEffect(() => {
+    if (!clientId) return;
+    loadGoogleIdentityScript().catch(() => {});
+  }, [clientId]);
+
   const completeSignIn = async (payload) => {
     const { error } = await signInWithGoogle({ ...payload, plan });
     if (error) {
@@ -117,6 +123,10 @@ export default function GoogleAuthButton({
         },
         error_callback: (err) => {
           setGoogleLoading(false);
+          if (err?.type === 'popup_failed_to_open') {
+            onError?.('Tu navegador bloqueó la ventana de Google. Permite las ventanas emergentes e intenta de nuevo.');
+            return;
+          }
           if (err?.type === 'popup_closed') {
             onError?.('Cerraste la ventana de Google antes de completar el acceso.');
             return;
